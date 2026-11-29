@@ -312,32 +312,47 @@ async function handleDailyBriefing(request: Request) {
         ].join(' • ');
 
         await Promise.all([
-          firestore.collection('notifications').add({
-            type: 'Daily Morning Briefing',
-            subject: greeting,
-            from: `${bulletin.communityName} Morning Bulletin`,
-            date: Timestamp.fromMillis(nowMs),
-            expiresAt: Timestamp.fromMillis(expiresAtMs),
-            expiresAtMs,
-            status: 'new',
-            recipientId: previewUserId,
-            relatedId: `briefing-${todayIso}`,
-            actionUrl: '/home?briefing=1',
-            details: {
-              communityId: commId,
-              communityName: bulletin.communityName,
-              greeting,
-              weatherLine: bulletin.weatherLine,
-              roadsLine: bulletin.roadsLine,
-              schoolLines: bulletin.schoolLines,
-              leaderNotices: bulletin.leaderNotices,
-              message: `${greeting} ${summaryBody}`,
-            },
-          }),
+          firestore
+            .collection('notifications')
+            .doc(`briefing-${todayIso}-${previewUserId}`)
+            .set({
+              type: 'Daily Morning Briefing',
+              subject: greeting,
+              from: `${bulletin.communityName} Morning Bulletin`,
+              date: Timestamp.fromMillis(nowMs),
+              expiresAt: Timestamp.fromMillis(expiresAtMs),
+              expiresAtMs,
+              status: 'new',
+              recipientId: previewUserId,
+              relatedId: `briefing-${todayIso}`,
+              actionUrl: '/home?briefing=1',
+              details: {
+                communityId: commId,
+                communityName: bulletin.communityName,
+                greeting,
+                weatherLine: bulletin.weatherLine,
+                roadsLine: bulletin.roadsLine,
+                schoolLines: bulletin.schoolLines,
+                leaderNotices: bulletin.leaderNotices,
+                message: `${greeting} ${summaryBody}`,
+              },
+            }),
           firestore.collection('users').doc(previewUserId).update({
             dailyBriefingLastSentDate: todayIso,
           }),
+          sendPushNotificationAction({
+            audience: { type: 'users', value: [previewUserId] },
+            notification: {
+              title: `☀️ Morning Bulletin — ${bulletin.communityName}`,
+              body: summaryBody.length > 180 ? `${summaryBody.slice(0, 177)}...` : summaryBody,
+              tag: `daily-briefing-${commId}-${todayIso}`,
+              url: '/home?briefing=1',
+            },
+          }).catch(() => {}),
         ]).catch(() => {});
+
+        // Also kick off the full community cron in the background if the scheduled cron hasn't run yet today
+        fetch(`${origin}/api/cron/daily-briefing?cronCheck=1`, { cache: 'no-store' }).catch(() => {});
       }
 
       return NextResponse.json({
@@ -438,7 +453,7 @@ async function handleDailyBriefing(request: Request) {
 
             chunk.forEach(({ uid, firstName }) => {
               const greeting = `Good morning ${firstName}, this is your morning bulletin from your community ${bulletin.communityName}.`;
-              const notifRef = firestore.collection('notifications').doc();
+              const notifRef = firestore.collection('notifications').doc(`briefing-${todayIso}-${uid}`);
               batch.set(notifRef, {
                 type: 'Daily Morning Briefing',
                 subject: greeting,

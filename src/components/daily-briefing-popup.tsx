@@ -58,9 +58,11 @@ function DailyBriefingPopupInner() {
 
   const [open, setOpen] = React.useState(false);
   const [bulletin, setBulletin] = React.useState<BulletinPayload | null>(null);
+  const fetchingRef = React.useRef(false);
 
   const fetchAndOpen = React.useCallback(async (forceOpen = false) => {
     if (!user?.uid) return;
+    if (fetchingRef.current && !forceOpen) return;
     if (!forceOpen) {
       if (!userProfile) return;
       if (userProfile.mailingLists?.standard === false || userProfile.mailingLists?.dailyBriefing === false) {
@@ -74,6 +76,7 @@ function DailyBriefingPopupInner() {
       }
     }
 
+    fetchingRef.current = true;
     try {
       const res = await fetch(`/api/cron/daily-briefing?userId=${encodeURIComponent(user.uid)}`, {
         cache: 'no-store',
@@ -86,6 +89,8 @@ function DailyBriefingPopupInner() {
       }
     } catch {
       // Ignore transient offline/abort errors
+    } finally {
+      fetchingRef.current = false;
     }
   }, [user?.uid, userProfile]);
 

@@ -40,3 +40,8 @@ scheduledTasks:
     timeZone: "Etc/UTC"
     uri: /api/cron/brevo-heartbeat
     httpMethod: get
+  - id: daily-morning-briefing
+    schedule: "30 7 * * *"
+    timeZone: "Europe/London"
+    uri: /api/cron/daily-briefing?cronCheck=1
+    httpMethod: get

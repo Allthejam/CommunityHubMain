@@ -95,23 +95,25 @@ export async function sendPushNotificationAction(params: PushNotificationPayload
     try {
         const subscriptionsToDelete: { userId: string, docId: string }[] = [];
 
-        for (const userId of audience.value) {
-            const subsSnapshot = await firestore.collection(`users/${userId}/pushSubscriptions`).get();
-            if (subsSnapshot.empty) continue;
-            
-            const pushPromises = subsSnapshot.docs.map(doc => {
-                const sub = doc.data() as webpush.PushSubscription;
-                return webpush.sendNotification(sub, payload)
-                    .catch(error => {
-                        if (error.statusCode === 410) { // Gone: subscription is no longer valid
-                            subscriptionsToDelete.push({ userId, docId: doc.id });
-                        } else {
-                            console.error(`Error sending push to user ${userId}, endpoint ${sub.endpoint}:`, error.body);
-                        }
-                    });
-            });
-            await Promise.all(pushPromises);
-        }
+        await Promise.all(
+            audience.value.map(async (userId) => {
+                const subsSnapshot = await firestore.collection(`users/${userId}/pushSubscriptions`).get();
+                if (subsSnapshot.empty) return;
+
+                const pushPromises = subsSnapshot.docs.map(doc => {
+                    const sub = doc.data() as webpush.PushSubscription;
+                    return webpush.sendNotification(sub, payload, { timeout: 8000 })
+                        .catch((error: any) => {
+                            if (error.statusCode === 410 || error.statusCode === 404) {
+                                subscriptionsToDelete.push({ userId, docId: doc.id });
+                            } else {
+                                console.error(`Error sending push to user ${userId}, endpoint ${sub.endpoint}:`, error.body || error.message);
+                            }
+                        });
+                });
+                await Promise.all(pushPromises);
+            })
+        );
 
         if (subscriptionsToDelete.length > 0) {
             const batch = firestore.batch();
