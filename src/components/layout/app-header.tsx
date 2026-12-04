@@ -25,7 +25,7 @@ import BookText from 'lucide-react/dist/esm/icons/book-text';
 import Building2 from 'lucide-react/dist/esm/icons/building-2';
 import MapIcon from 'lucide-react/dist/esm/icons/map';
 import Loader2 from 'lucide-react/dist/esm/icons/loader-2';
-import { Store, HeartPulse, Navigation, Gamepad2 } from 'lucide-react';
+import { Store, HeartPulse, Navigation, Gamepad2, ClipboardList } from 'lucide-react';
 import Tag from 'lucide-react/dist/esm/icons/tag';
 import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down';
 import Shield from 'lucide-react/dist/esm/icons/shield';
@@ -114,6 +114,7 @@ const engageSubItems = [
     { href: '/charities', label: 'Charities', icon: Heart, permission: 'viewCharities' },
     { href: '/polls', label: 'Polls', icon: BadgeHelp, permission: 'viewPolls' },
     { href: '/campaigns', label: 'Local Petitions', icon: Target, permission: 'viewPolls' },
+    { href: '/surveys', label: 'Surveys & Consultations', icon: ClipboardList, permission: 'viewPolls' },
     { href: '/guestbook', label: 'Guest Book', icon: BookOpen, permission: 'viewGuestBook' },
     { href: '/timewaisters', label: 'Time Waisters', icon: Gamepad2 },
 ];

@@ -19,6 +19,7 @@ import {
   Truck, 
   Briefcase,
   Radio,
+  ClipboardList,
   Settings as SettingsIcon,
   Globe,
   ExternalLink,
@@ -78,6 +79,7 @@ export default function RegionalHeader() {
     { href: '/regional/map', label: 'Boundary & Perimeter Map', icon: MapIcon },
     { href: '/regional/communities', label: 'Encompassed Communities', icon: Globe },
     { href: '/regional/broadcasts', label: 'Regional Broadcasts', icon: Radio },
+    { href: '/regional/surveys', label: 'Regional Surveys', icon: ClipboardList },
     { href: '#', label: 'Public Site', icon: ExternalLink, subItems: [
       { href: '/regional/public-site', label: 'Public Billboard', icon: ExternalLink },
       { href: '/regional/public-site/photos', label: 'Photos', icon: Camera },

@@ -21,6 +21,7 @@ import { NewsFeed } from '@/components/news-feed';
 import { PollsSnippet } from '@/components/polls-snippet';
 import { SchoolClosuresCard } from '@/components/school-closures-card';
 import { CampaignsSnippet } from '@/components/campaigns-snippet';
+import { HomeSurveysCard } from '@/components/surveys/home-surveys-card';
 import { Loader2 } from 'lucide-react';
 import { NoLeaderAlert } from '@/components/no-leader-alert';
 import { LocalBusinessesFeed } from '@/components/local-businesses-feed';
@@ -411,6 +412,7 @@ function HomePageContent() {
           <JobsFeed communityId={activeCommunityId} />
           <EnterpriseGroupsFeed communityId={activeCommunityId} />
           <CampaignsSnippet communityId={activeCommunityId} />
+          <HomeSurveysCard communityId={activeCommunityId} />
           <NewsFeed communityId={activeCommunityId} />
           <PollsSnippet communityId={activeCommunityId} />
           <LocalCharitiesFeed communityId={activeCommunityId} />

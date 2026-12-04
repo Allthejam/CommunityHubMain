@@ -35,6 +35,7 @@ import {
   X,
   BookOpen,
   Target,
+  ClipboardList,
   ArrowLeft,
   UserPlus,
   Navigation,
@@ -133,6 +134,7 @@ const engageSubItems = [
     { href: '/charities', label: 'Charities', icon: Heart },
     { href: '/polls', label: 'Polls', icon: BadgeHelp },
     { href: '/campaigns', label: 'Local Petitions', icon: Target },
+    { href: '/surveys', label: 'Surveys & Consultations', icon: ClipboardList },
     { href: '/guestbook', label: 'Guest Book', icon: BookOpen },
     { href: '/timewaisters', label: 'Time Waisters', icon: Gamepad2 },
 ];

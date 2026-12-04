@@ -40,6 +40,7 @@ import {
   HeartHandshake,
   Sun,
   Target,
+  ClipboardList,
   Navigation,
   FileDown,
   Printer,
@@ -117,6 +118,7 @@ const adminSubItems = [
     { href: '/leader/community-value', label: 'Council Value & Proposal', icon: Landmark, permission: 'viewDashboard' },
     { href: '/leader/polls', label: 'Polls', icon: ListTodo, permission: 'viewPolls' },
     { href: '/leader/campaigns', label: 'Petitions', icon: Target, permission: 'viewPolls' },
+    { href: '/leader/surveys', label: 'Surveys & Consultations', icon: ClipboardList, permission: 'viewPolls' },
     { href: '/leader/settings', label: 'Community Settings', icon: SettingsIcon, permission: 'viewSettings' },
 ];
 
