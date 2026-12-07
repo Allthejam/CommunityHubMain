@@ -55,6 +55,12 @@ import { collection, doc, orderBy, query, getDocs, where, addDoc, serverTimestam
 import { format, formatDistanceToNow, isValid } from "date-fns";
 import EmojiPicker, { Theme as EmojiTheme } from "emoji-picker-react";
 import { sendPushNotificationAction } from '@/lib/actions/notificationActions';
+import {
+  canAccessChat,
+  canChatWithTarget,
+  canContactPlatformSupport,
+  getChatRoleLabel,
+} from '@/lib/chat-permissions';
 import { performGlobalLogout } from '@/lib/auth-logout';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import Link from 'next/link';
@@ -126,6 +132,7 @@ type TeamMember = {
     id: string;
     name: string;
     avatar?: string;
+    roleLabel?: string;
 };
 
 type ReadStatus = {
@@ -280,8 +287,9 @@ export function ChatPageContent() {
     };
 
     React.useEffect(() => {
-        if (!user || !db) {
+        if (!user || !db || !userProfile || !canAccessChat(userProfile)) {
             setLoadingConversations(false);
+            setTeamMembers([]);
             return;
         }
 
@@ -324,35 +332,38 @@ export function ChatPageContent() {
             setLoadingConversations(false);
         });
         
-        if (communityId) {
-            const membersQuery = query(
-                collection(db, 'users'),
-                where('memberOf', 'array-contains', communityId)
-            );
-
-            const unsubscribeMembers = onSnapshot(membersQuery, (snapshot) => {
-                const members: TeamMember[] = [];
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.settings?.publicProfile !== false) {
-                        members.push({
-                            id: doc.id,
-                            name: data.name,
-                            avatar: data.avatar,
-                        });
-                    }
+        const membersQuery = query(collection(db, 'users'));
+        const unsubscribeMembers = onSnapshot(membersQuery, (snapshot) => {
+            const members: TeamMember[] = [];
+            snapshot.forEach(docSnap => {
+                if (docSnap.id === user.uid) return;
+                const data = docSnap.data();
+                if (!canChatWithTarget(userProfile, data)) return;
+                const displayName =
+                    data.name ||
+                    [data.firstName, data.lastName].filter(Boolean).join(' ') ||
+                    data.organizationName ||
+                    data.businessName ||
+                    data.email ||
+                    'Back Office Member';
+                members.push({
+                    id: docSnap.id,
+                    name: displayName,
+                    avatar: data.avatar,
+                    roleLabel: getChatRoleLabel(data),
                 });
-                setTeamMembers(members);
             });
-             return () => unsubscribeMembers();
-        }
+            members.sort((a, b) => a.name.localeCompare(b.name));
+            setTeamMembers(members);
+        });
 
         return () => {
             unsubscribeConvos();
             unsubscribeReadStatus();
+            unsubscribeMembers();
         };
 
-    }, [user, communityId, db]);
+    }, [user, userProfile, db]);
     
      React.useEffect(() => {
         if (!currentChatId || !user || !db || currentChatId.startsWith('temp_')) {
@@ -913,6 +924,35 @@ export function ChatPageContent() {
         </div>
       );
     }
+
+    if (!user || !canAccessChat(userProfile)) {
+      return (
+        <div className="container mx-auto max-w-lg py-16 px-4">
+          <Card className="border-t-4 border-t-primary shadow-md text-center">
+            <CardHeader className="space-y-3">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                <Lock className="h-6 w-6" />
+              </div>
+              <CardTitle className="text-xl font-black">Back-Office &amp; Admin Chat Only</CardTitle>
+              <CardDescription className="text-sm leading-relaxed">
+                Direct chat is reserved for Community Leaders, Back-Office partners (Businesses, Couriers, Reporters, Police Liaisons, Regional, National &amp; Enterprise accounts), and our HQ Admin Team.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              Need to reach your Community Leader or the Community Hub team? Please use our Contact page and we&apos;ll get right back to you.
+            </CardContent>
+            <CardFooter className="flex flex-wrap justify-center gap-3 pt-2">
+              <Button asChild>
+                <Link href="/contact">Open Contact Form</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/home">Back to Home</Link>
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      );
+    }
     
     return (
         <>
@@ -1028,8 +1068,11 @@ export function ChatPageContent() {
                                         <AvatarImage src={member.avatar} alt={member.name} />
                                         <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
                                     </Avatar>
-                                    <div className="text-left">
-                                        <p className="font-semibold">{member.name}</p>
+                                    <div className="text-left min-w-0">
+                                        <p className="font-semibold truncate">{member.name}</p>
+                                        {member.roleLabel && (
+                                            <p className="text-[11px] text-muted-foreground truncate">{member.roleLabel}</p>
+                                        )}
                                     </div>
                                 </div>
                             </Button>
@@ -1072,8 +1115,11 @@ export function ChatPageContent() {
                                                             }}
                                                         />
                                                         <Label htmlFor={`member-${member.id}`} className="flex items-center gap-2 font-normal">
-                                                            <UserIcon className="h-4 w-4" />
-                                                            {member.name}
+                                                            <UserIcon className="h-4 w-4 shrink-0" />
+                                                            <span>{member.name}</span>
+                                                            {member.roleLabel && (
+                                                                <span className="text-[11px] text-muted-foreground">({member.roleLabel})</span>
+                                                            )}
                                                         </Label>
                                                     </div>
                                                 ))}
@@ -1089,10 +1135,10 @@ export function ChatPageContent() {
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                         {userProfile?.role === 'president' && (
+                         {canContactPlatformSupport(userProfile) && (
                             <Button variant="ghost" className="w-full justify-start" onClick={findOrCreatePlatformChat}>
                                 <LifeBuoy className="mr-2 h-4 w-4" />
-                                Contact Platform Support
+                                Contact HQ Admin Team
                             </Button>
                         )}
                     </CardFooter>

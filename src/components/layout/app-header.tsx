@@ -48,6 +48,7 @@ import { doc, collection, query, where, onSnapshot, getDoc, serverTimestamp, upd
 
 import { trigger1ClickGrabBag } from '@/lib/emergency-grab-bag-generator';
 import { performGlobalLogout } from '@/lib/auth-logout';
+import { canAccessChat } from '@/lib/chat-permissions';
 
 import { useAuth, useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -392,8 +393,9 @@ export default function AppHeader() {
     setIsSwitching(false);
   }
 
-  const { allNavItems, visibleDiscoverItems, visibleEngageItems } = useMemo(() => {
-    const all = [...mainNavItems];
+  const { allNavItems, visibleMainNavItems, visibleDiscoverItems, visibleEngageItems } = useMemo(() => {
+    const visibleMain = mainNavItems.filter(item => item.href !== '/chat' || canAccessChat(userProfile));
+    const all: any[] = [...visibleMain];
     if (discoverSubItems.length > 0) {
       all.push({
         href: '#', // placeholder href
@@ -413,10 +415,11 @@ export default function AppHeader() {
 
     return {
       allNavItems: all,
+      visibleMainNavItems: visibleMain,
       visibleDiscoverItems: discoverSubItems,
       visibleEngageItems: engageSubItems,
     };
-  }, []);
+  }, [userProfile]);
 
   const hasEmergencyAccess = useMemo(() => {
     if (!userProfile) return false;
@@ -764,7 +767,7 @@ export default function AppHeader() {
                 {isClient ? (
                     <ScrollArea className="w-full">
                         <div className="flex items-center justify-center gap-1 flex-wrap py-2">
-                            {mainNavItems.map((item) => (
+                            {visibleMainNavItems.map((item) => (
                                 <Button
                                     key={item.href}
                                     variant="ghost"

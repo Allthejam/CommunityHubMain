@@ -39,6 +39,7 @@ import { doc, collection, query, where, onSnapshot, serverTimestamp, updateDoc, 
 
 import { useAuth, useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { performGlobalLogout } from '@/lib/auth-logout';
+import { canAccessChat } from '@/lib/chat-permissions';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -241,22 +242,25 @@ export default function ShoppingHeader() {
     return Array.from(new Map(availableDashboards.map(item => [item.label, item])).values());
   }, [userProfile, handleAdminDashboardClick, handleAdvertiserDashboardClick, handleCourierDashboardClick]);
 
-  const menuItems = useMemo(() => [
-    { href: '/home', label: 'Back to App', icon: HomeIcon },
-    { href: '/shopping', label: 'Shop Home', icon: Store },
-    {
-      href: '/shopping/highstreet',
-      label: 'The Highstreet',
-      icon: Store,
-      subItems: [
-          { href: '/shopping/highstreet', label: 'The Highstreet' },
-          { href: '/shopping/favourites/local', label: 'Local Favourites' },
-          { href: '/shopping/favourites/all', label: 'All Favourites' },
-      ]
-    },
-    { href: '/chat', label: 'Community Chat', icon: MessagesSquare },
-    { href: '/shopping/offers', label: 'Special Offers', icon: Tag },
-  ], []);
+  const menuItems = useMemo(() => {
+    const items = [
+      { href: '/home', label: 'Back to App', icon: HomeIcon },
+      { href: '/shopping', label: 'Shop Home', icon: Store },
+      {
+        href: '/shopping/highstreet',
+        label: 'The Highstreet',
+        icon: Store,
+        subItems: [
+            { href: '/shopping/highstreet', label: 'The Highstreet' },
+            { href: '/shopping/favourites/local', label: 'Local Favourites' },
+            { href: '/shopping/favourites/all', label: 'All Favourites' },
+        ]
+      },
+      ...(canAccessChat(userProfile) ? [{ href: '/chat', label: 'Admin & Back-Office Chat', icon: MessagesSquare }] : []),
+      { href: '/shopping/offers', label: 'Special Offers', icon: Tag },
+    ];
+    return items;
+  }, [userProfile]);
 
   const handleLogout = useCallback(async () => {
     await performGlobalLogout(auth, firestore, user);
