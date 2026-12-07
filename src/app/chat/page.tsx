@@ -444,11 +444,40 @@ export function ChatPageContent() {
                     timestamp: serverTimestamp(),
                 });
 
+                const recipientId = provisionalConversation.otherMember!.id;
+                const firstMsgPreview = newMessage.trim() || 'Sent an image';
+                const chatUrl = `/chat?conversationId=${newConvoRef.id}`;
+
+                await sendPushNotificationAction({
+                    audience: { type: 'users', value: [recipientId] },
+                    notification: {
+                        title: `New message from ${userProfile.name}`,
+                        body: firstMsgPreview,
+                        tag: newConvoRef.id,
+                        url: chatUrl,
+                    },
+                }).catch(() => {});
+
+                await addDoc(collection(db, 'notifications'), {
+                    recipientId,
+                    type: 'New Message',
+                    subject: `New message from ${userProfile.name}`,
+                    from: userProfile.name,
+                    date: new Date().toISOString(),
+                    status: 'new',
+                    relatedId: newConvoRef.id,
+                    actionUrl: chatUrl,
+                    details: {
+                        message: firstMsgPreview,
+                        conversationId: newConvoRef.id,
+                    },
+                });
+
                 setCurrentChatId(newConvoRef.id);
                 setProvisionalConversation(null);
                 setNewMessage('');
                 setImageToSend(null);
-                router.replace(`/chat?conversationId=${newConvoRef.id}`);
+                router.replace(chatUrl);
 
             } catch (error) {
                 console.error("Error creating new conversation:", error);
@@ -491,15 +520,18 @@ export function ChatPageContent() {
             const conversation = conversations.find(c => c.id === currentChatId);
             if (conversation) {
                 const otherMembers = (conversation as any).memberIds.filter((id: string) => id !== user.uid);
+                const msgPreview = newMessage.trim() || 'Sent an image';
+                const chatUrl = `/chat?conversationId=${conversation.id}`;
                 
                 await sendPushNotificationAction({
                     audience: { type: 'users', value: otherMembers },
                     notification: {
                         title: `New message in "${conversation.name}"`,
-                        body: `${userProfile.name}: ${newMessage || 'Sent an image'}`,
+                        body: `${userProfile.name}: ${msgPreview}`,
                         tag: conversation.id,
+                        url: chatUrl,
                     },
-                });
+                }).catch(() => {});
 
                 for (const memberId of otherMembers) {
                     await addDoc(collection(db, 'notifications'), {
@@ -509,7 +541,12 @@ export function ChatPageContent() {
                         from: userProfile.name,
                         date: new Date().toISOString(),
                         status: 'new',
-                        relatedId: currentChatId
+                        relatedId: currentChatId,
+                        actionUrl: chatUrl,
+                        details: {
+                            message: msgPreview,
+                            conversationId: currentChatId,
+                        },
                     });
                 }
             }
