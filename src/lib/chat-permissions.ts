@@ -167,17 +167,19 @@ export function canChatWithTarget(viewerProfile: any, targetProfile: any): boole
     );
   }
 
-  // Community Leaders: can chat with HQ Admin team, fellow leaders in their community,
-  // and back-office members linked to their community
+  // Community Leaders: can chat ONLY with back-office members & fellow leaders
+  // registered in the exact same community. Individual admin accounts are hidden
+  // (Leaders use the single generic "Platform Administration" channel instead).
   if (viewerTier === 'community_leader') {
-    if (targetTier === 'staff_admin') return true;
+    if (targetTier === 'staff_admin') return false;
     return sharesAnyCommunity(viewerProfile, targetProfile);
   }
 
-  // Regional / National / Enterprise: can chat with HQ Admin team AND Community Leaders
-  // of their registered/covered communities (if linked)
+  // Regional / National / Enterprise: can chat with Community Leaders of their
+  // registered/covered communities (if linked). Individual admin accounts are hidden
+  // (they use the single generic "Platform Administration" channel instead).
   if (viewerTier === 'regional_national_enterprise') {
-    if (targetTier === 'staff_admin') return true;
+    if (targetTier === 'staff_admin') return false;
     if (targetTier === 'community_leader') {
       return sharesAnyCommunity(viewerProfile, targetProfile);
     }

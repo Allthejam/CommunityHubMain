@@ -525,25 +525,14 @@ export function ChatPageContent() {
     
             const conversation = conversations.find(c => c.id === currentChatId);
             if (conversation) {
-                const otherMembers = (conversation as any).memberIds.filter((id: string) => id !== user.uid);
                 const msgPreview = newMessage.trim() || 'Sent an image';
                 const chatUrl = `/chat?conversationId=${conversation.id}`;
-                
-                await sendPushNotificationAction({
-                    audience: { type: 'users', value: otherMembers },
-                    notification: {
-                        title: `New message in "${conversation.name}"`,
-                        body: `${userProfile.name}: ${msgPreview}`,
-                        tag: conversation.id,
-                        url: chatUrl,
-                    },
-                }).catch(() => {});
 
-                for (const memberId of otherMembers) {
+                if (conversation.isPlatformChat || conversation.scope === 'platform') {
                     await addDoc(collection(db, 'notifications'), {
-                        recipientId: memberId,
-                        type: 'New Message',
-                        subject: `New message in "${conversation.name}"`,
+                        recipientId: 'platform_admin',
+                        type: 'Platform Admin Chat',
+                        subject: `New Platform Admin message from ${userProfile.name}`,
                         from: userProfile.name,
                         date: new Date().toISOString(),
                         status: 'new',
@@ -552,8 +541,40 @@ export function ChatPageContent() {
                         details: {
                             message: msgPreview,
                             conversationId: currentChatId,
+                            senderId: user.uid,
+                            senderRole: getChatRoleLabel(userProfile),
+                            communityId: communityId || '',
                         },
                     });
+                } else {
+                    const otherMembers = (conversation as any).memberIds.filter((id: string) => id !== user.uid);
+                    
+                    await sendPushNotificationAction({
+                        audience: { type: 'users', value: otherMembers },
+                        notification: {
+                            title: `New message in "${conversation.name}"`,
+                            body: `${userProfile.name}: ${msgPreview}`,
+                            tag: conversation.id,
+                            url: chatUrl,
+                        },
+                    }).catch(() => {});
+
+                    for (const memberId of otherMembers) {
+                        await addDoc(collection(db, 'notifications'), {
+                            recipientId: memberId,
+                            type: 'New Message',
+                            subject: `New message in "${conversation.name}"`,
+                            from: userProfile.name,
+                            date: new Date().toISOString(),
+                            status: 'new',
+                            relatedId: currentChatId,
+                            actionUrl: chatUrl,
+                            details: {
+                                message: msgPreview,
+                                conversationId: currentChatId,
+                            },
+                        });
+                    }
                 }
             }
     
@@ -715,17 +736,19 @@ export function ChatPageContent() {
         const querySnapshot = await getDocs(q);
         
         if (!querySnapshot.empty) {
-            const existingChat = querySnapshot.docs[0];
-            loadChat(existingChat);
+            const existingDoc = querySnapshot.docs[0];
+            loadChat({ id: existingDoc.id, ...(existingDoc.data() as any) });
         } else {
              try {
                 const newConvoRef = await addDoc(collection(db, 'conversations'), {
-                    name: "Platform Support",
+                    name: "Platform Administration",
                     avatar: `https://i.postimg.cc/HnhWpVyt/Hub-Logo192x192.png`,
                     isPlatformChat: true,
-                    communityId: communityId,
+                    scope: 'platform',
+                    communityId: communityId || '',
                     memberIds: [user.uid],
-                    lastMessage: "You have started a conversation with Platform Support.",
+                    createdBy: user.uid,
+                    lastMessage: "You have started a conversation with Platform Administration.",
                     lastMessageTimestamp: serverTimestamp(),
                     createdAt: serverTimestamp(),
                     archivedBy: [],
@@ -736,14 +759,26 @@ export function ChatPageContent() {
                     senderId: "system",
                     sender: "System",
                     avatar: "",
-                    text: "Welcome to Platform Support. An admin will be with you shortly.",
+                    text: "Welcome to Platform Administration. Send your message below — it will go straight to Admin Notifications.",
                     timestamp: serverTimestamp(),
                 });
 
-                loadChat({ id: newConvoRef.id, name: "Platform Support", avatar: `https://i.postimg.cc/HnhWpVyt/Hub-Logo192x192.png`, lastMessage: "You have started a conversation with Platform Support.", isArchived: false, lastMessageTimestamp: serverTimestamp(), createdBy: user.uid, scope: 'private', memberIds: [user.uid], communityId: communityId});
+                loadChat({
+                    id: newConvoRef.id,
+                    name: "Platform Administration",
+                    avatar: `https://i.postimg.cc/HnhWpVyt/Hub-Logo192x192.png`,
+                    lastMessage: "You have started a conversation with Platform Administration.",
+                    isArchived: false,
+                    isPlatformChat: true,
+                    lastMessageTimestamp: serverTimestamp(),
+                    createdBy: user.uid,
+                    scope: 'platform',
+                    memberIds: [user.uid],
+                    communityId: communityId || '',
+                });
             } catch (error) {
                 console.error("Error creating platform chat:", error);
-                toast({ title: "Error", description: "Failed to create support chat.", variant: "destructive"});
+                toast({ title: "Error", description: "Failed to create Platform Administration chat.", variant: "destructive"});
             }
         }
     }
@@ -859,7 +894,7 @@ export function ChatPageContent() {
     };
     
     const sortedConversations = React.useMemo(() => {
-        const active = conversations.filter(c => !c.isArchived && !c.isPlatformChat);
+        const active = conversations.filter(c => !c.isArchived);
         const pinned = active.filter(c => pinnedConversations.includes(c.id));
         const unpinned = active.filter(c => !pinnedConversations.includes(c.id));
         return [...pinned, ...unpinned];
@@ -1212,10 +1247,30 @@ export function ChatPageContent() {
                             </Button>
                         ))}
                         {currentPage === 'search' && (
-                            filteredDirectoryMembers.length === 0 ? (
+                            <>
+                            {canContactPlatformSupport(userProfile) && chatTier !== 'staff_admin' && (
+                                <Button
+                                    variant="ghost"
+                                    className="w-full justify-start p-3 h-auto bg-violet-50/70 hover:bg-violet-100/70 dark:bg-violet-950/30 dark:hover:bg-violet-950/50 rounded-none border-b border-violet-200/70 dark:border-violet-800/50"
+                                    onClick={findOrCreatePlatformChat}
+                                >
+                                    <div className="flex items-center gap-3 w-full">
+                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                                            <LifeBuoy className="h-5 w-5" />
+                                        </div>
+                                        <div className="text-left min-w-0 flex-1">
+                                            <p className="font-bold text-sm truncate text-violet-950 dark:text-violet-100">Platform Administration</p>
+                                            <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-200/80 text-violet-900 dark:bg-violet-900 dark:text-violet-100">
+                                                Admin Notifications Channel
+                                            </span>
+                                        </div>
+                                    </div>
+                                </Button>
+                            )}
+                            {filteredDirectoryMembers.length === 0 ? (
                                 <div className="p-6 text-center text-xs text-muted-foreground space-y-2">
-                                    <p className="font-semibold text-foreground">No matching contacts found</p>
-                                    <p>Only authorised leaders, back-office partners, and admin contacts appear here.</p>
+                                    <p className="font-semibold text-foreground">No matching community contacts found</p>
+                                    <p>Only authorised back-office members registered in your community appear here.</p>
                                 </div>
                             ) : (
                                 filteredDirectoryMembers.map((member) => (
@@ -1236,7 +1291,8 @@ export function ChatPageContent() {
                                         </div>
                                     </Button>
                                 ))
-                            )
+                            )}
+                            </>
                         )}
                     </div>
                     <CardFooter className="p-2 border-t flex flex-col gap-2">
