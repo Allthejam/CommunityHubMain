@@ -43,7 +43,12 @@ import {
   Upload,
   RefreshCw,
   Loader2,
+  Sparkles,
+  Bell,
+  Mail,
+  ShieldCheck,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,6 +65,7 @@ import {
   canChatWithTarget,
   canContactPlatformSupport,
   getChatRoleLabel,
+  getChatTier,
 } from '@/lib/chat-permissions';
 import { performGlobalLogout } from '@/lib/auth-logout';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -991,38 +997,145 @@ export function ChatPageContent() {
       );
     }
     
+    const chatTier = getChatTier(userProfile);
+    const tierBanner =
+      chatTier === 'staff_admin'
+        ? {
+            gradient: 'from-slate-900 via-indigo-800 to-teal-700',
+            badge: 'Platform Administration',
+            title: 'Platform Administration Messaging',
+            caveat:
+              'Direct staff-to-staff messaging plus live channels with Community Leaders and Regional, National & Enterprise partners.',
+          }
+        : chatTier === 'community_leader'
+          ? {
+              gradient: 'from-amber-500 via-orange-500 to-sky-600',
+              badge: 'Community Leader Hub',
+              title: 'Leader Operations & Comms Hub',
+              caveat:
+                'Communicate directly with your community’s Back-Office members (Businesses, Couriers, Reporters, Police Liaisons & Partners) as well as Platform Administration. Standard residents can reach you via the Contact page.',
+            }
+          : chatTier === 'regional_national_enterprise'
+            ? {
+                gradient: 'from-indigo-600 via-violet-600 to-sky-600',
+                badge: 'Partner & Authority Comms',
+                title: 'Partner & Authority Messaging',
+                caveat:
+                  'Use this hub to message Community Leaders in your linked communities (where applicable) or contact Platform Administration directly.',
+              }
+            : {
+                gradient: 'from-teal-600 via-sky-600 to-indigo-600',
+                badge: 'Back-Office Direct Messaging',
+                title: 'Back-Office Communications Hub',
+                caveat:
+                  'Because your account includes Back-Office access, you can message your Community Leader(s) directly here. Need to contact Platform Administration? Please use the Contact page.',
+              };
+
+    const getRoleBadgeClass = (label?: string) => {
+      if (!label) return 'bg-slate-100 text-slate-700';
+      if (label.includes('Admin')) return 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200';
+      if (label.includes('Leader')) return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200';
+      if (label.includes('Business')) return 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-200';
+      if (label.includes('Courier')) return 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200';
+      if (label.includes('Regional') || label.includes('National') || label.includes('Enterprise')) {
+        return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200';
+      }
+      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200';
+    };
+
+    const filteredDirectoryMembers = teamMembers.filter((m) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        m.name.toLowerCase().includes(q) ||
+        (m.roleLabel || '').toLowerCase().includes(q)
+      );
+    });
+
     return (
         <>
-        <div className={cn("bg-card h-[calc(100vh-7rem)] min-h-[620px] rounded-2xl border shadow-md flex flex-col overflow-hidden font-sans text-foreground", chatTheme?.mode, chatTheme?.texture )}>
-            <nav className="w-full h-16 bg-muted/60 border-b flex flex-row items-center justify-between px-4 text-foreground flex-shrink-0 z-40">
-                <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => switchPage('main')} className={cn("gap-1.5 font-medium text-xs rounded-lg transition-all", currentPage === 'main' && "bg-background shadow-xs text-primary font-semibold")} title="Recent Chats">
-                        <MessageSquare className="h-4 w-4 text-primary" />
-                        <span>Conversations</span>
+        <div className="space-y-4">
+          {/* Colourful Role-Aware Operations & Caveat Banner */}
+          <div className={cn("rounded-2xl overflow-hidden shadow-md border border-white/20 bg-gradient-to-r text-white p-4 sm:p-5", tierBanner.gradient)}>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="bg-white/20 text-white border-white/30 text-[10px] font-bold uppercase tracking-wider">
+                    <Sparkles className="h-3 w-3 mr-1" /> {tierBanner.badge}
+                  </Badge>
+                  <Badge className="bg-black/20 text-white border-white/20 text-[10px] font-semibold">
+                    <Bell className="h-3 w-3 mr-1" /> Live Mobile &amp; PC Notifications Active
+                  </Badge>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight">{tierBanner.title}</h1>
+                <p className="text-xs sm:text-sm text-white/90 leading-relaxed">{tierBanner.caveat}</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  onClick={() => switchPage('search')}
+                  className="bg-white text-slate-900 hover:bg-white/90 font-bold text-xs shadow-xs gap-1.5"
+                >
+                  <UserPlus className="h-3.5 w-3.5 text-teal-600" />
+                  {chatTier === 'community_backoffice' ? 'Message Community Leader' : 'Browse Directory'}
+                </Button>
+                {canContactPlatformSupport(userProfile) ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={findOrCreatePlatformChat}
+                    className="bg-white/15 border-white/35 text-white hover:bg-white/25 font-bold text-xs gap-1.5"
+                  >
+                    <LifeBuoy className="h-3.5 w-3.5" />
+                    Contact Platform Admin
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="bg-white/15 border-white/35 text-white hover:bg-white/25 font-bold text-xs gap-1.5"
+                  >
+                    <Link href="/contact">
+                      <Mail className="h-3.5 w-3.5" />
+                      Contact Platform Admin
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
+        <div className={cn("bg-card h-[calc(100vh-14.5rem)] min-h-[560px] rounded-2xl border-2 border-indigo-200/70 dark:border-indigo-900/50 shadow-md flex flex-col overflow-hidden font-sans text-foreground", chatTheme?.mode, chatTheme?.texture )}>
+            <nav className="w-full h-14 bg-gradient-to-r from-indigo-50/90 via-sky-50/70 to-teal-50/80 dark:from-slate-900 dark:via-indigo-950/60 dark:to-teal-950/50 border-b flex flex-row items-center justify-between px-3 sm:px-4 text-foreground flex-shrink-0 z-40 overflow-x-auto">
+                <div className="flex items-center gap-1.5">
+                    <Button variant="ghost" size="sm" onClick={() => switchPage('main')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'main' && "bg-indigo-600 text-white hover:bg-indigo-700 hover:text-white shadow-xs font-bold")} title="Recent Chats">
+                        <MessageSquare className="h-4 w-4" />
+                        <span>Inbox</span>
                     </Button>
-                    <Separator orientation="vertical" className="h-5" />
-                    <Button variant="ghost" size="sm" onClick={() => switchPage('groups')} className={cn("gap-1.5 font-medium text-xs rounded-lg transition-all", currentPage === 'groups' && "bg-background shadow-xs text-primary font-semibold")} title="Community Groups">
-                        <Users className="h-4 w-4 text-indigo-500" />
+                    <Button variant="ghost" size="sm" onClick={() => switchPage('search')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'search' && "bg-teal-600 text-white hover:bg-teal-700 hover:text-white shadow-xs font-bold")} title="Contacts Directory">
+                        <UserPlus className="h-4 w-4" />
+                        <span>Directory ({teamMembers.length})</span>
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => switchPage('groups')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'groups' && "bg-violet-600 text-white hover:bg-violet-700 hover:text-white shadow-xs font-bold")} title="Group Chats">
+                        <Users className="h-4 w-4" />
                         <span>Groups</span>
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => switchPage('favorites')} className={cn("gap-1.5 font-medium text-xs rounded-lg transition-all", currentPage === 'favorites' && "bg-background shadow-xs text-primary font-semibold")} title="Favorite Chats">
-                        <Star className="h-4 w-4 text-amber-500" />
-                        <span>Favorites</span>
+                    <Button variant="ghost" size="sm" onClick={() => switchPage('favorites')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'favorites' && "bg-amber-500 text-slate-950 hover:bg-amber-600 hover:text-slate-950 shadow-xs font-bold")} title="Starred Chats">
+                        <Star className="h-4 w-4" />
+                        <span>Starred</span>
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => switchPage('archived')} className={cn("gap-1.5 font-medium text-xs rounded-lg transition-all", currentPage === 'archived' && "bg-background shadow-xs text-primary font-semibold")} title="Archived">
+                    <Button variant="ghost" size="sm" onClick={() => switchPage('archived')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'archived' && "bg-slate-700 text-white hover:bg-slate-800 hover:text-white shadow-xs font-bold")} title="Archived">
                         <Archive className="h-4 w-4" />
                         <span>Archived</span>
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => switchPage('search')} className={cn("gap-1.5 font-medium text-xs rounded-lg transition-all", currentPage === 'search' && "bg-background shadow-xs text-primary font-semibold")} title="Find Community Members">
-                        <UserPlus className="h-4 w-4 text-primary" />
-                        <span>Directory</span>
-                    </Button>
                 </div>
                 
-                <div className="flex items-center gap-2">
-                    <Button size="sm" className="gap-1.5 text-xs font-semibold shadow-xs" onClick={() => setOpenNewChatDialog(true)}>
+                <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <Button size="sm" className="gap-1.5 text-xs font-bold shadow-xs bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-700 hover:to-teal-700 text-white rounded-xl" onClick={() => setOpenNewChatDialog(true)}>
                         <PlusCircle className="h-4 w-4" />
-                        <span>New Chat</span>
+                        <span>New Group</span>
                     </Button>
                 </div>
             </nav>
@@ -1098,22 +1211,33 @@ export function ChatPageContent() {
                                 </div>
                             </Button>
                         ))}
-                        {currentPage === 'search' && teamMembers.map((member) => (
-                            <Button key={member.id} variant="ghost" className="w-full justify-start p-3 h-auto" onClick={() => handleSelectUser(member)}>
-                                <div className="flex items-center gap-3 w-full">
-                                    <Avatar>
-                                        <AvatarImage src={member.avatar} alt={member.name} />
-                                        <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
-                                    </Avatar>
-                                    <div className="text-left min-w-0">
-                                        <p className="font-semibold truncate">{member.name}</p>
-                                        {member.roleLabel && (
-                                            <p className="text-[11px] text-muted-foreground truncate">{member.roleLabel}</p>
-                                        )}
-                                    </div>
+                        {currentPage === 'search' && (
+                            filteredDirectoryMembers.length === 0 ? (
+                                <div className="p-6 text-center text-xs text-muted-foreground space-y-2">
+                                    <p className="font-semibold text-foreground">No matching contacts found</p>
+                                    <p>Only authorised leaders, back-office partners, and admin contacts appear here.</p>
                                 </div>
-                            </Button>
-                        ))}
+                            ) : (
+                                filteredDirectoryMembers.map((member) => (
+                                    <Button key={member.id} variant="ghost" className="w-full justify-start p-3 h-auto hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 rounded-none border-b border-border/40" onClick={() => handleSelectUser(member)}>
+                                        <div className="flex items-center gap-3 w-full">
+                                            <Avatar className="ring-2 ring-teal-500/30">
+                                                <AvatarImage src={member.avatar} alt={member.name} />
+                                                <AvatarFallback className="bg-teal-100 text-teal-800 font-bold">{member.name.charAt(0)}</AvatarFallback>
+                                            </Avatar>
+                                            <div className="text-left min-w-0 flex-1">
+                                                <p className="font-semibold text-sm truncate">{member.name}</p>
+                                                {member.roleLabel && (
+                                                    <span className={cn("inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold", getRoleBadgeClass(member.roleLabel))}>
+                                                        {member.roleLabel}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </Button>
+                                ))
+                            )
+                        )}
                     </div>
                     <CardFooter className="p-2 border-t flex flex-col gap-2">
                         <Dialog open={openNewChatDialog} onOpenChange={setOpenNewChatDialog}>
@@ -1349,16 +1473,58 @@ export function ChatPageContent() {
                             </footer>
                         </>
                     ) : (
-                        <div id="emptyState" className="flex flex-col items-center justify-center h-full text-slate-400 text-center px-4">
-                            <div className="bg-indigo-50 p-8 rounded-full mb-6">
-                                <MessageSquare className="h-16 w-16 text-indigo-200" />
+                        <div id="emptyState" className="flex flex-col items-center justify-center h-full text-center px-6 bg-gradient-to-br from-slate-50 via-indigo-50/40 to-teal-50/40 dark:from-slate-950 dark:via-indigo-950/20 dark:to-teal-950/20">
+                            <div className="max-w-md w-full rounded-2xl bg-card/95 border-2 border-indigo-200/70 dark:border-indigo-900/60 shadow-lg p-6 space-y-4">
+                                <div className={cn("mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br text-white flex items-center justify-center shadow-md", tierBanner.gradient)}>
+                                    <MessageSquare className="h-7 w-7" />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <h3 className="text-lg font-black text-foreground">{tierBanner.title}</h3>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">{tierBanner.caveat}</p>
+                                </div>
+                                <div className="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 px-3 py-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 flex items-center justify-center gap-1.5">
+                                    <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                                    <span>All messages ping the Notification Center, mobile &amp; PC</span>
+                                </div>
+                                <div className="flex flex-wrap justify-center gap-2 pt-1">
+                                    <Button
+                                      size="sm"
+                                      onClick={() => switchPage('search')}
+                                      className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold text-xs gap-1.5"
+                                    >
+                                      <UserPlus className="h-3.5 w-3.5" />
+                                      Open Contacts Directory
+                                    </Button>
+                                    {canContactPlatformSupport(userProfile) ? (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={findOrCreatePlatformChat}
+                                        className="font-bold text-xs gap-1.5 border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+                                      >
+                                        <LifeBuoy className="h-3.5 w-3.5" />
+                                        Contact Platform Admin
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        asChild
+                                        size="sm"
+                                        variant="outline"
+                                        className="font-bold text-xs gap-1.5 border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+                                      >
+                                        <Link href="/contact">
+                                          <Mail className="h-3.5 w-3.5" />
+                                          Open Contact Page
+                                        </Link>
+                                      </Button>
+                                    )}
+                                </div>
                             </div>
-                            <h3 className="text-lg font-bold text-slate-700 mb-2">Your Community Hub</h3>
-                            <p className="max-w-xs mx-auto text-sm">Select a conversation or find a new member to start chatting.</p>
                         </div>
                     )}
                 </section>
             </main>
+        </div>
         </div>
         <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
           <DialogContent>
