@@ -25,6 +25,7 @@ import {
   Truck, 
   Briefcase,
   Landmark,
+  QrCode,
   Settings as SettingsIcon,
   Package,
   MessageSquare,
@@ -79,6 +80,7 @@ const courierNavItems = [
   { href: '/courier/orders', label: 'Orders', icon: Package },
   { href: '/courier/chat', label: 'Chat', icon: MessageSquare },
   { href: '/courier/financials', label: 'Financials', icon: Landmark },
+  { href: '/courier/event-till', label: 'Till & Tip QR', icon: QrCode },
   { href: '/courier/profile', label: 'Profile', icon: UserIcon },
 ];
 

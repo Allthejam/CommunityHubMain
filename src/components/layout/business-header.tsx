@@ -22,6 +22,7 @@ import {
   Truck, 
   Briefcase,
   Store,
+  QrCode,
   Settings as SettingsIcon,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
@@ -75,6 +76,7 @@ const businessNavItems = [
   { href: '/business/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/business/listings', label: 'My Business Listings', icon: Building2 },
   { href: '/business/storefront', label: 'Storefront', icon: Store, permission: 'canManageStorefront' },
+  { href: '/business/event-till', label: 'Event Till & QR', icon: QrCode, permission: 'canManageStorefront' },
   { href: '/business/team', label: 'Team', icon: UsersIcon, permission: 'canManageTeam' },
   { href: '/business/adverts', label: 'My Adverts', icon: Megaphone, permission: 'canManageAdverts' },
   { href: '/business/events', label: 'My Events', icon: Calendar, permission: 'canManageEvents' },

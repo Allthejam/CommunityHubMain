@@ -21,7 +21,8 @@ import {
   Shield, 
   Truck, 
   Briefcase, 
-  Store, 
+  Store,
+  QrCode, 
   Settings as SettingsIcon,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
@@ -74,6 +75,7 @@ const enterpriseNavItems = [
   { href: '/enterprise/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/enterprise/groups', label: 'My Groups', icon: Building2 },
   { href: '/enterprise/storefront', label: 'Storefront', icon: Store },
+  { href: '/enterprise/event-till', label: 'Event Till & QR', icon: QrCode },
   { href: '/enterprise/team', label: 'Team', icon: UsersIcon },
   { href: '/enterprise/adverts', label: 'Adverts', icon: Megaphone },
   { href: '/enterprise/events', label: 'Events', icon: Calendar },
