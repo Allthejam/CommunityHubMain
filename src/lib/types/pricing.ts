@@ -7,6 +7,7 @@ export type Plan = {
   featuredPartner?: boolean;
   additionalAdvertPrice?: number;
   additionalEventPrice?: number;
+  revenueShare?: number;
 };
 
 export type AdvertiserPlan = {

@@ -178,6 +178,10 @@ function BusinessListingsContent() {
   const userProfileRef = useMemoFirebase(() => (user && db ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile, isLoading: profileLoading } = useDoc<any>(userProfileRef);
 
+  // Real-time listeners to Admin App pricing_plans/business & community revenueShare
+  const liveBusinessPlanRef = useMemoFirebase(() => (db ? doc(db, 'pricing_plans', 'business') : null), [db]);
+  const { data: liveBusinessPlan } = useDoc<Plan>(liveBusinessPlanRef);
+
   const [businessPlan, setBusinessPlan] = React.useState<Plan | null>(null);
   const [isRedirecting, setIsRedirecting] = React.useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
@@ -223,6 +227,37 @@ function BusinessListingsContent() {
     return Array.from(all.values());
   }, [ownedBusinessesData, teamBusinesses]);
   
+  const activeCommunityId =
+    businesses[0]?.primaryCommunityId ||
+    userProfile?.primaryHomeCommunityId ||
+    userProfile?.homeCommunityId ||
+    userProfile?.communityId ||
+    '';
+  const communityDocRef = useMemoFirebase(
+    () => (activeCommunityId && db ? doc(db, 'communities', activeCommunityId) : null),
+    [activeCommunityId, db]
+  );
+  const { data: communityDoc } = useDoc<any>(communityDocRef);
+
+  const effectiveBusinessPlan = React.useMemo(
+    () => (liveBusinessPlan ? { ...(businessPlan || {}), ...liveBusinessPlan } : businessPlan),
+    [liveBusinessPlan, businessPlan]
+  );
+
+  const effectiveRevenueShare = React.useMemo(() => {
+    if (typeof communityDoc?.revenueShare === 'number') {
+      const isLegacyDefault40 =
+        communityDoc.revenueShare === 40 &&
+        !communityDoc.revenueShareReason &&
+        !(communityDoc.revenueShareHistory?.length > 0);
+      return isLegacyDefault40 ? 70 : communityDoc.revenueShare;
+    }
+    if (typeof effectiveBusinessPlan?.revenueShare === 'number') {
+      return effectiveBusinessPlan.revenueShare;
+    }
+    return 70;
+  }, [communityDoc, effectiveBusinessPlan]);
+
   const loading = authLoading || loadingOwned || loadingTeam || profileLoading || !isClient || !now;
 
   React.useEffect(() => {
@@ -375,16 +410,16 @@ function BusinessListingsContent() {
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-background/80 rounded-lg border">
-                <CardTitle className="text-base mb-2">£{businessPlan?.monthlyPrice ?? 20} /mo</CardTitle>
+                <CardTitle className="text-base mb-2">£{effectiveBusinessPlan?.monthlyPrice ?? 20} /mo</CardTitle>
                 <p className="text-sm text-muted-foreground">Base fee per listing.</p>
             </div>
             <div className="p-4 bg-background/80 rounded-lg border">
-              <CardTitle className="text-base flex items-center gap-2 mb-2"><Percent className="h-5 w-5 text-green-500" /> 70% Community Give-Back</CardTitle>
+              <CardTitle className="text-base flex items-center gap-2 mb-2"><Percent className="h-5 w-5 text-green-500" /> {effectiveRevenueShare}% Community Give-Back</CardTitle>
               <p className="text-sm text-muted-foreground">Goes directly to your local area.</p>
             </div>
              <div className="p-4 bg-background/80 rounded-lg border">
                 <CardTitle className="text-base flex items-center gap-2 mb-2"><BadgeCheck className="h-5 w-5 text-blue-500" /> Multi-Ads</CardTitle>
-                <p className="text-sm text-muted-foreground">{businessPlan?.adverts ?? 3} ads & {businessPlan?.events ?? 2} events/year.</p>
+                <p className="text-sm text-muted-foreground">{effectiveBusinessPlan?.adverts ?? 6} ads &amp; {effectiveBusinessPlan?.events ?? 6} events/year.</p>
             </div>
           </CardContent>
         </Card>

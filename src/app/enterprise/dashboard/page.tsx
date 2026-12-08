@@ -292,6 +292,9 @@ function EnterpriseDashboardPageContent() {
 
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile } = useDoc(userProfileRef);
+
+  const liveEnterprisePlanRef = useMemoFirebase(() => (db ? doc(db, 'pricing_plans', 'enterprise') : null), [db]);
+  const { data: liveEnterprisePlan } = useDoc<Plan>(liveEnterprisePlanRef);
   
   const groupQuery = useMemoFirebase(() => user?.uid && db ? query(collection(db, 'businesses'), where('ownerId', '==', user.uid), where('accountType', '==', 'enterprise')) : null, [user, db]);
   const advertQuery = useMemoFirebase(() => user?.uid && db ? query(collection(db, 'adverts'), where('ownerId', '==', user.uid), where('status', 'in', ['Active', 'Approved', 'Pending Approval'])) : null, [user, db]);
@@ -306,6 +309,37 @@ function EnterpriseDashboardPageContent() {
       businessName: d.businessName || d.name || 'Untitled Business',
     }));
   }, [enterpriseGroupsData]);
+
+  const activeCommunityId =
+    enterpriseGroups[0]?.primaryCommunityId ||
+    (userProfile as any)?.primaryHomeCommunityId ||
+    (userProfile as any)?.homeCommunityId ||
+    (userProfile as any)?.communityId ||
+    '';
+  const communityDocRef = useMemoFirebase(
+    () => (activeCommunityId && db ? doc(db, 'communities', activeCommunityId) : null),
+    [activeCommunityId, db]
+  );
+  const { data: communityDoc } = useDoc<any>(communityDocRef);
+
+  const effectiveEnterprisePlan = React.useMemo(
+    () => (liveEnterprisePlan ? { ...(enterprisePlan || {}), ...liveEnterprisePlan } : enterprisePlan),
+    [liveEnterprisePlan, enterprisePlan]
+  );
+
+  const effectiveRevenueShare = React.useMemo(() => {
+    if (typeof communityDoc?.revenueShare === 'number') {
+      const isLegacyDefault40 =
+        communityDoc.revenueShare === 40 &&
+        !communityDoc.revenueShareReason &&
+        !(communityDoc.revenueShareHistory?.length > 0);
+      return isLegacyDefault40 ? 70 : communityDoc.revenueShare;
+    }
+    if (typeof effectiveEnterprisePlan?.revenueShare === 'number') {
+      return effectiveEnterprisePlan.revenueShare;
+    }
+    return 70;
+  }, [communityDoc, effectiveEnterprisePlan]);
 
   const { data: adverts, isLoading: advertsLoading } = useCollection<Advert>(advertQuery);
   const { data: events, isLoading: eventsLoading } = useCollection<CommunityEvent>(eventQuery);
@@ -419,10 +453,10 @@ function EnterpriseDashboardPageContent() {
                       </>
                     ) : (
                       <>
-                        <p className="flex items-center gap-2 font-medium"><ShoppingBag className="h-4 w-4 text-primary"/> Up to {enterprisePlan?.adverts ?? '20'} free adverts</p>
-                        <p className="flex items-center gap-2 font-medium"><Calendar className="h-4 w-4 text-primary"/> Up to {enterprisePlan?.events ?? '12'} events/year</p>
-                        <p className="flex items-center gap-2"><GalleryHorizontal className="h-4 w-4 text-primary"/> {enterprisePlan?.galleryImages ?? '50'} gallery images</p>
-                        <p className="flex items-center gap-2 text-green-600 font-semibold"><Percent className="h-4 w-4"/> 70% Community Give-Back</p>
+                        <p className="flex items-center gap-2 font-medium"><ShoppingBag className="h-4 w-4 text-primary"/> Up to {effectiveEnterprisePlan?.adverts ?? 12} free adverts</p>
+                        <p className="flex items-center gap-2 font-medium"><Calendar className="h-4 w-4 text-primary"/> Up to {effectiveEnterprisePlan?.events ?? 12} events/year</p>
+                        <p className="flex items-center gap-2"><GalleryHorizontal className="h-4 w-4 text-primary"/> {effectiveEnterprisePlan?.galleryImages ?? 20} gallery images</p>
+                        <p className="flex items-center gap-2 text-green-600 font-semibold"><Percent className="h-4 w-4"/> {effectiveRevenueShare}% Community Give-Back</p>
                       </>
                     )}
                 </CardContent>
