@@ -224,17 +224,27 @@ function BusinessDashboardPageContent() {
 
   const advertQuery = useMemoFirebase(() => {
     if (!businessIds || businessIds.length === 0) return null;
-    return query(collection(db, 'adverts'), where('businessId', 'in', businessIds), where('status', 'in', ['Active', 'Approved']));
+    // Firestore forbids combining two `in` filters in one query; filter status client-side
+    return query(collection(db, 'adverts'), where('businessId', 'in', businessIds.slice(0, 30)));
   }, [businessIds, db]);
   const eventQuery = useMemoFirebase(() => {
     if (!businessIds || businessIds.length === 0) return null;
-    return query(collection(db, 'events'), where('businessId', 'in', businessIds), where('status', 'in', ['Live', 'Upcoming']));
+    return query(collection(db, 'events'), where('businessId', 'in', businessIds.slice(0, 30)));
   }, [businessIds, db]);
   
-  const { data: adverts, isLoading: advertsLoading } = useCollection<Advert>(advertQuery);
-  const { data: events, isLoading: eventsLoading } = useCollection<CommunityEvent>(eventQuery);
+  const { data: rawAdverts, isLoading: advertsLoading } = useCollection<Advert & { status?: string }>(advertQuery);
+  const { data: rawEvents, isLoading: eventsLoading } = useCollection<CommunityEvent & { status?: string }>(eventQuery);
 
-  const loading = authLoading || loadingOwned || loadingTeam || advertsLoading || eventsLoading || loadingPlans;
+  const adverts = React.useMemo(
+    () => (rawAdverts || []).filter((a) => !a.status || ['Active', 'Approved'].includes(a.status)),
+    [rawAdverts]
+  );
+  const events = React.useMemo(
+    () => (rawEvents || []).filter((e) => !e.status || ['Live', 'Upcoming'].includes(e.status)),
+    [rawEvents]
+  );
+
+  const loadingBusinesses = authLoading || loadingOwned || loadingTeam;
 
   // Monitor for real-time status change after payment
   React.useEffect(() => {
@@ -257,10 +267,15 @@ function BusinessDashboardPageContent() {
   React.useEffect(() => {
       const fetchPlans = async () => {
           setLoadingPlans(true);
-          const plans = await getPricingPlans();
-          setBusinessPlan(plans.business);
-          setStorefrontPlan(plans.storefront);
-          setLoadingPlans(false);
+          try {
+              const plans = await getPricingPlans();
+              setBusinessPlan(plans.business);
+              setStorefrontPlan(plans.storefront);
+          } catch (err) {
+              console.error('Failed to load pricing plans:', err);
+          } finally {
+              setLoadingPlans(false);
+          }
       };
       fetchPlans();
   }, []);
@@ -330,7 +345,7 @@ function BusinessDashboardPageContent() {
                     <CardTitle className="text-primary">Business Listing</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    {loading ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{businessPlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
+                    {loadingPlans ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{businessPlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
                 </CardContent>
              </Card>
               <Card>
@@ -338,7 +353,7 @@ function BusinessDashboardPageContent() {
                     <CardTitle className="text-primary">Storefront Add-on</CardTitle>
                 </CardHeader>
                 <CardContent>
-                     {loading ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{storefrontPlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
+                     {loadingPlans ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{storefrontPlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
                 </CardContent>
              </Card>
              <Card className="col-span-1 md:col-span-2">
@@ -346,7 +361,7 @@ function BusinessDashboardPageContent() {
                     <CardTitle>Included Features</CardTitle>
                 </CardHeader>
                  <CardContent className="grid grid-cols-2 gap-4 text-sm">
-                    {loading ? (
+                    {loadingPlans ? (
                       <>
                         <Skeleton className="h-5 w-32" />
                         <Skeleton className="h-5 w-32" />
@@ -378,7 +393,7 @@ function BusinessDashboardPageContent() {
                     </Button>
                 </CardHeader>
                 <CardContent>
-                    {loading ? (
+                    {loadingBusinesses ? (
                         <div className="flex justify-center items-center h-40">
                              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                         </div>
@@ -411,8 +426,8 @@ function BusinessDashboardPageContent() {
                     </CardFooter>
                 )}
             </Card>
-            <ContentSection title="Active Adverts" description="Your currently active campaigns." items={adverts || []} type="advert" loading={loading} onCreateClick={() => router.push('/business/adverts/create')} />
-            <ContentSection title="Active & Upcoming Events" description="Your currently active and upcoming events." items={events || []} type="event" loading={loading} onCreateClick={() => setIsCreateEventDialogOpen(true)} />
+            <ContentSection title="Active Adverts" description="Your currently active campaigns." items={adverts} type="advert" loading={loadingBusinesses || advertsLoading} onCreateClick={() => router.push('/business/adverts/create')} />
+            <ContentSection title="Active & Upcoming Events" description="Your currently active and upcoming events." items={events} type="event" loading={loadingBusinesses || eventsLoading} onCreateClick={() => setIsCreateEventDialogOpen(true)} />
       </div>
     </div>
      <Dialog open={isCreateEventDialogOpen} onOpenChange={setIsCreateEventDialogOpen}>
