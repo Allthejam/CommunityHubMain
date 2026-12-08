@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import React from 'react';
 
 export const metadata: Metadata = {
-  title: 'Become a Community Leader | Lead Your Town Hub & Earn 40% Revenue',
+  title: 'Become a Community Leader | Lead Your Town Hub & Earn 70% Revenue',
   description:
-    'Apply to run or establish a Community Hub for your town or village. Manage content, approve local businesses and events, coordinate civil resilience plans, and earn a 40% revenue share.',
+    'Apply to run or establish a Community Hub for your town or village. Manage content, approve local businesses and events, coordinate civil resilience plans, and earn a 70% revenue share.',
   keywords: [
     'community leader signup',
     'community council digital platform',
@@ -17,9 +17,9 @@ export const metadata: Metadata = {
     canonical: 'https://my-community-hub.co.uk/signup/leader',
   },
   openGraph: {
-    title: 'Become a Community Leader | Lead Your Town Hub & Earn 40% Revenue',
+    title: 'Become a Community Leader | Lead Your Town Hub & Earn 70% Revenue',
     description:
-      'Manage local content, approve business listings, coordinate civil resilience plans, and earn a 40% revenue share.',
+      'Manage local content, approve business listings, coordinate civil resilience plans, and earn a 70% revenue share.',
     url: 'https://my-community-hub.co.uk/signup/leader',
     siteName: 'Community Hub',
     locale: 'en_GB',
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Become a Community Leader | Lead Your Town Hub & Earn 40% Revenue',
+    title: 'Become a Community Leader | Lead Your Town Hub & Earn 70% Revenue',
     description:
-      'Manage local content, approve business listings, coordinate civil resilience plans, and earn a 40% revenue share.',
+      'Manage local content, approve business listings, coordinate civil resilience plans, and earn a 70% revenue share.',
   },
 };
 

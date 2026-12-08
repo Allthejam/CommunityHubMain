@@ -94,7 +94,7 @@ export default function AccountTypeLayout({
             position: 3,
             name: 'Community Leader & Council Account',
             description:
-              'Manage your town hub, coordinate civic resilience playbooks, approve business listings, and earn a 40% revenue share.',
+              'Manage your town hub, coordinate civic resilience playbooks, approve business listings, and earn a 70% revenue share.',
             url: 'https://my-community-hub.co.uk/signup/leader',
           },
           {

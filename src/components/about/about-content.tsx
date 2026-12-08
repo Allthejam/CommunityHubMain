@@ -94,7 +94,7 @@ const mainFeatures = [
     {
         icon: <Crown className="h-6 w-6 text-amber-500" />,
         title: "Empower Community Leaders",
-        description: "Local leaders earn a 40% revenue share from advertising subscriptions, funding local projects or creating a sustainable business."
+        description: "Local leaders earn a 70% revenue share from advertising subscriptions, funding local projects or creating a sustainable business."
     },
     {
         icon: <Store className="h-6 w-6 text-primary" />,
@@ -129,7 +129,7 @@ const keyFeaturesList = [
     { icon: <Truck className="h-5 w-5 text-primary" />, title: "Community Courier Network", description: "Dedicated local delivery from high street shops to resident doorsteps." },
     { icon: <Shield className="h-5 w-5 text-primary" />, title: "Police Liaison Channel", description: "Direct line between designated community liaisons and local law enforcement." },
     { icon: <MessagesSquare className="h-5 w-5 text-primary" />, title: "Community Chat & Reporters", description: "Secure local messaging and volunteer Community Reporters covering sports, culture, and neighbourhood news." },
-    { icon: <Crown className="h-5 w-5 text-amber-500" />, title: "40%+ Community Revenue Share", description: "40% to 60%+ of advertising revenue returns directly to community leaders." },
+    { icon: <Crown className="h-5 w-5 text-amber-500" />, title: "70% Community Revenue Share", description: "70% standard revenue share from local business listing subscriptions returns directly to community leaders." },
     { icon: <Activity className="h-5 w-5 text-primary" />, title: "AI Moderation & Assistance", description: "Context-aware AI moderation keeps hub interactions safe and clean." },
 ];
 
@@ -456,7 +456,7 @@ export function AboutContent({ initialSeoData }: { initialSeoData?: AboutSeoData
                         </div>
                         <div className="flex items-start gap-3">
                             <CheckCircle2 className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                            <span><strong>40% Local Revenue Return:</strong> Profits from local business subscriptions return directly to community leaders to reinvest in the local area.</span>
+                            <span><strong>70% Local Revenue Return:</strong> Standard 70% share from local business listing subscriptions returns directly to community leaders to reinvest in the local area.</span>
                         </div>
                     </div>
                     <div className="pt-2">

@@ -214,7 +214,7 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
                 finalRegionId = newRegionRef.id;
 
                 const newCommunityRef = doc(collection(db, "communities"));
-                batch.set(newCommunityRef, { name: finalCommunityName, country: finalCountryName, state: finalStateName, region: finalRegionName, countryId: finalCountryId, stateId: finalStateId, regionId: finalRegionId, createdAt: serverTimestamp(), status: 'pending', type: 'geographic', visibility: 'public', profileId: newCommunityRef.id, leaderCount: newCommunityLeaderCount, memberCount: newCommunityMemberCount });
+                batch.set(newCommunityRef, { name: finalCommunityName, country: finalCountryName, state: finalStateName, region: finalRegionName, countryId: finalCountryId, stateId: finalStateId, regionId: finalRegionId, createdAt: serverTimestamp(), status: 'pending', type: 'geographic', visibility: 'public', profileId: newCommunityRef.id, leaderCount: newCommunityLeaderCount, memberCount: newCommunityMemberCount, revenueShare: 70 });
                 finalCommunityId = newCommunityRef.id;
             } else {
                 if (!state) throw new Error("State selection is required.");
@@ -230,7 +230,7 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
                     finalRegionId = newRegionRef.id;
                     
                     const newCommunityRef = doc(collection(db, "communities"));
-                    batch.set(newCommunityRef, { name: finalCommunityName, country: finalCountryName, state: finalStateName, region: finalRegionName, countryId: finalCountryId, stateId: finalStateId, regionId: finalRegionId, createdAt: serverTimestamp(), status: 'pending', type: 'geographic', visibility: 'public', profileId: newCommunityRef.id, leaderCount: newCommunityLeaderCount, memberCount: newCommunityMemberCount });
+                    batch.set(newCommunityRef, { name: finalCommunityName, country: finalCountryName, state: finalStateName, region: finalRegionName, countryId: finalCountryId, stateId: finalStateId, regionId: finalRegionId, createdAt: serverTimestamp(), status: 'pending', type: 'geographic', visibility: 'public', profileId: newCommunityRef.id, leaderCount: newCommunityLeaderCount, memberCount: newCommunityMemberCount, revenueShare: 70 });
                     finalCommunityId = newCommunityRef.id;
                 } else {
                     if (!region) throw new Error("Region selection is required.");
@@ -241,7 +241,7 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
                         finalCommunityName = otherCommunityName;
                         
                         const newCommunityRef = doc(collection(db, "communities"));
-                        batch.set(newCommunityRef, { name: finalCommunityName, country: finalCountryName, state: finalStateName, region: finalRegionName, countryId: finalCountryId, stateId: finalStateId, regionId: finalRegionId, createdAt: serverTimestamp(), status: 'pending', type: 'geographic', visibility: 'public', profileId: newCommunityRef.id, leaderCount: newCommunityLeaderCount, memberCount: newCommunityMemberCount });
+                        batch.set(newCommunityRef, { name: finalCommunityName, country: finalCountryName, state: finalStateName, region: finalRegionName, countryId: finalCountryId, stateId: finalStateId, regionId: finalRegionId, createdAt: serverTimestamp(), status: 'pending', type: 'geographic', visibility: 'public', profileId: newCommunityRef.id, leaderCount: newCommunityLeaderCount, memberCount: newCommunityMemberCount, revenueShare: 70 });
                         finalCommunityId = newCommunityRef.id;
                     } else {
                         if (!community) throw new Error("Community selection is required.");

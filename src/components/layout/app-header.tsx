@@ -732,7 +732,7 @@ export default function AppHeader() {
                     </DialogDescription>
                   </DialogHeader>
                   <div className="py-4">
-                    <p className="text-sm text-muted-foreground">As a leader, you will be responsible for managing content, approving businesses, and fostering a positive environment. You will also earn a <strong>40% revenue share</strong> from subscriptions in this community.</p>
+                    <p className="text-sm text-muted-foreground">As a leader, you will be responsible for managing content, approving businesses, and fostering a positive environment. You will also earn a <strong>70% revenue share</strong> from subscriptions in this community.</p>
                   </div>
                   <DialogFooter>
                     <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>

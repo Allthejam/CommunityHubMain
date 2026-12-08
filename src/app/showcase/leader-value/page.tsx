@@ -164,7 +164,7 @@ export default function LeaderValueShowcasePage() {
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> £0 Public Purse Cost
               </span>
               <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-muted/90 border shadow-2xs">
-                <Coins className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> 40% to 75%+ Council Revenue Share
+                <Coins className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> 70% Standard Community Revenue Share
               </span>
               <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-muted/90 border shadow-2xs">
                 <Truck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Local Courier Job Creation
