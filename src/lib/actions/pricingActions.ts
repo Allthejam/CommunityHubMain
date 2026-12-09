@@ -16,13 +16,6 @@ import {
 } from '@/lib/types/pricing';
 
 export type { Plan, AdvertiserPlan, StorefrontPlan, PricingPlans };
-export {
-  DEFAULT_BUSINESS_PLAN,
-  DEFAULT_STOREFRONT_PLAN,
-  DEFAULT_ENTERPRISE_PLAN,
-  DEFAULT_ADVERTISER_PLAN,
-  DEFAULT_PRICING_PLANS,
-};
 
 export async function getPricingPlans(): Promise<PricingPlans> {
   try {
@@ -36,13 +29,17 @@ export async function getPricingPlans(): Promise<PricingPlans> {
       plansRef.doc('storefront').get(),
     ]);
 
-    const processDoc = (doc: FirebaseFirestore.DocumentSnapshot, defaultPlan: any) => {
-        if (!doc.exists) return defaultPlan;
-        const data = doc.data();
-        if (data && data.updatedAt) {
-            delete data.updatedAt;
+    const processDoc = (docSnap: FirebaseFirestore.DocumentSnapshot, defaultPlan: Record<string, any>) => {
+        if (!docSnap.exists) return { ...defaultPlan };
+        const raw = docSnap.data() || {};
+        const clean: Record<string, any> = {};
+        for (const [key, value] of Object.entries(raw)) {
+            if (value === undefined || value === null) continue;
+            if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+                clean[key] = value;
+            }
         }
-        return { ...defaultPlan, ...data };
+        return { ...defaultPlan, ...clean };
     };
 
     return {

@@ -43,6 +43,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { getPricingPlans, type Plan, type StorefrontPlan } from '@/lib/actions/pricingActions';
+import { DEFAULT_ENTERPRISE_PLAN, DEFAULT_STOREFRONT_PLAN } from '@/lib/types/pricing';
 import { createCheckoutSession, createCustomerPortalLink } from "@/lib/actions/stripeActions";
 import { differenceInDays } from "date-fns";
 import { BusinessStatusBadge } from "@/components/business-status-badge";
@@ -295,6 +296,8 @@ function EnterpriseDashboardPageContent() {
 
   const liveEnterprisePlanRef = useMemoFirebase(() => (db ? doc(db, 'pricing_plans', 'enterprise') : null), [db]);
   const { data: liveEnterprisePlan } = useDoc<Plan>(liveEnterprisePlanRef);
+  const liveStorefrontPlanRef = useMemoFirebase(() => (db ? doc(db, 'pricing_plans', 'storefront') : null), [db]);
+  const { data: liveStorefrontPlan } = useDoc<StorefrontPlan>(liveStorefrontPlanRef);
   
   const groupQuery = useMemoFirebase(() => user?.uid && db ? query(collection(db, 'businesses'), where('ownerId', '==', user.uid), where('accountType', '==', 'enterprise')) : null, [user, db]);
   const advertQuery = useMemoFirebase(() => user?.uid && db ? query(collection(db, 'adverts'), where('ownerId', '==', user.uid), where('status', 'in', ['Active', 'Approved', 'Pending Approval'])) : null, [user, db]);
@@ -322,9 +325,14 @@ function EnterpriseDashboardPageContent() {
   );
   const { data: communityDoc } = useDoc<any>(communityDocRef);
 
-  const effectiveEnterprisePlan = React.useMemo(
-    () => (liveEnterprisePlan ? { ...(enterprisePlan || {}), ...liveEnterprisePlan } : enterprisePlan),
+  const effectiveEnterprisePlan = React.useMemo<Plan>(
+    () => ({ ...DEFAULT_ENTERPRISE_PLAN, ...(enterprisePlan || {}), ...(liveEnterprisePlan || {}) }),
     [liveEnterprisePlan, enterprisePlan]
+  );
+
+  const effectiveStorefrontPlan = React.useMemo<StorefrontPlan>(
+    () => ({ ...DEFAULT_STOREFRONT_PLAN, ...(storefrontPlan || {}), ...(liveStorefrontPlan || {}) }),
+    [liveStorefrontPlan, storefrontPlan]
   );
 
   const effectiveRevenueShare = React.useMemo(() => {
@@ -349,10 +357,15 @@ function EnterpriseDashboardPageContent() {
   React.useEffect(() => {
       const fetchPlans = async () => {
           setLoadingPlans(true);
-          const plans = await getPricingPlans();
-          setEnterprisePlan(plans.enterprise);
-          setStorefrontPlan(plans.storefront);
-          setLoadingPlans(false);
+          try {
+              const plans = await getPricingPlans();
+              setEnterprisePlan(plans.enterprise);
+              setStorefrontPlan(plans.storefront);
+          } catch (err) {
+              console.error('Failed to load enterprise pricing plans:', err);
+          } finally {
+              setLoadingPlans(false);
+          }
       };
       fetchPlans();
   }, []);
@@ -422,13 +435,13 @@ function EnterpriseDashboardPageContent() {
            </Alert>
        )}
 
-       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
              <Card>
                 <CardHeader>
                     <CardTitle className="text-primary">Enterprise Group</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    {loading ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{enterprisePlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
+                    {loading && !liveEnterprisePlan ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{effectiveEnterprisePlan.monthlyPrice}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
                 </CardContent>
              </Card>
               <Card>
@@ -436,7 +449,7 @@ function EnterpriseDashboardPageContent() {
                     <CardTitle className="text-primary">Storefront Add-on</CardTitle>
                 </CardHeader>
                 <CardContent>
-                     {loading ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{storefrontPlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
+                     {loading && !liveStorefrontPlan ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{effectiveStorefrontPlan.monthlyPrice}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
                 </CardContent>
              </Card>
              <Card className="col-span-1 md:col-span-2">

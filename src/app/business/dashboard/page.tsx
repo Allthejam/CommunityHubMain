@@ -36,6 +36,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { getPricingPlans, type Plan, type StorefrontPlan } from '@/lib/actions/pricingActions';
+import { DEFAULT_BUSINESS_PLAN, DEFAULT_STOREFRONT_PLAN } from '@/lib/types/pricing';
 import { createCheckoutSession, createCustomerPortalLink } from "@/lib/actions/stripeActions";
 import { differenceInDays } from "date-fns";
 import { BusinessStatusBadge } from "@/components/business-status-badge";
@@ -203,6 +204,23 @@ function BusinessDashboardPageContent() {
 
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile } = useDoc(userProfileRef);
+
+  const liveBusinessPlanRef = useMemoFirebase(() => (db ? doc(db, 'pricing_plans', 'business') : null), [db]);
+  const { data: liveBusinessPlan } = useDoc<Plan>(liveBusinessPlanRef);
+  const liveStorefrontPlanRef = useMemoFirebase(() => (db ? doc(db, 'pricing_plans', 'storefront') : null), [db]);
+  const { data: liveStorefrontPlan } = useDoc<StorefrontPlan>(liveStorefrontPlanRef);
+
+  const effectiveBusinessPlan = React.useMemo<Plan>(() => ({
+    ...DEFAULT_BUSINESS_PLAN,
+    ...(businessPlan || {}),
+    ...(liveBusinessPlan || {}),
+  }), [businessPlan, liveBusinessPlan]);
+
+  const effectiveStorefrontPlan = React.useMemo<StorefrontPlan>(() => ({
+    ...DEFAULT_STOREFRONT_PLAN,
+    ...(storefrontPlan || {}),
+    ...(liveStorefrontPlan || {}),
+  }), [storefrontPlan, liveStorefrontPlan]);
   
   const ownedBusinessesQuery = useMemoFirebase(() => (user ? query(collection(db, 'businesses'), where('ownerId', '==', user.uid)) : null), [user, db]);
   const teamBusinessesQuery = useMemoFirebase(() => (user ? query(collection(db, 'businesses'), where('teamMemberIds', 'array-contains', user.uid)) : null), [user, db]);
@@ -339,13 +357,13 @@ function BusinessDashboardPageContent() {
            </Alert>
        )}
 
-       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
              <Card>
                 <CardHeader>
                     <CardTitle className="text-primary">Business Listing</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    {loadingPlans ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{businessPlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
+                    {loadingPlans && !liveBusinessPlan ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{effectiveBusinessPlan.monthlyPrice}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
                 </CardContent>
              </Card>
               <Card>
@@ -353,7 +371,7 @@ function BusinessDashboardPageContent() {
                     <CardTitle className="text-primary">Storefront Add-on</CardTitle>
                 </CardHeader>
                 <CardContent>
-                     {loadingPlans ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{storefrontPlan?.monthlyPrice ?? '...'}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
+                     {loadingPlans && !liveStorefrontPlan ? <Skeleton className="h-9 w-24" /> : <p className="text-3xl font-bold">£{effectiveStorefrontPlan.monthlyPrice}<span className="text-sm font-normal text-muted-foreground">/month</span></p>}
                 </CardContent>
              </Card>
              <Card className="col-span-1 md:col-span-2">
@@ -361,7 +379,7 @@ function BusinessDashboardPageContent() {
                     <CardTitle>Included Features</CardTitle>
                 </CardHeader>
                  <CardContent className="grid grid-cols-2 gap-4 text-sm">
-                    {loadingPlans ? (
+                    {loadingPlans && !liveBusinessPlan ? (
                       <>
                         <Skeleton className="h-5 w-32" />
                         <Skeleton className="h-5 w-32" />
@@ -369,9 +387,9 @@ function BusinessDashboardPageContent() {
                       </>
                     ) : (
                       <>
-                        <p className="flex items-center gap-2"><ShoppingBag className="h-4 w-4 text-primary"/> Up to {businessPlan?.adverts ?? '...'} free adverts</p>
-                        <p className="flex items-center gap-2"><Calendar className="h-4 w-4 text-primary"/> Up to {businessPlan?.events ?? '...'} free events/year</p>
-                        <p className="flex items-center gap-2"><GalleryHorizontal className="h-4 w-4 text-primary"/> {businessPlan?.galleryImages ?? '...'} gallery images</p>
+                        <p className="flex items-center gap-2"><ShoppingBag className="h-4 w-4 text-primary"/> Up to {effectiveBusinessPlan.adverts ?? DEFAULT_BUSINESS_PLAN.adverts} free adverts</p>
+                        <p className="flex items-center gap-2"><Calendar className="h-4 w-4 text-primary"/> Up to {effectiveBusinessPlan.events ?? DEFAULT_BUSINESS_PLAN.events} free events/year</p>
+                        <p className="flex items-center gap-2"><GalleryHorizontal className="h-4 w-4 text-primary"/> {effectiveBusinessPlan.galleryImages ?? DEFAULT_BUSINESS_PLAN.galleryImages} gallery images</p>
                       </>
                     )}
                 </CardContent>
