@@ -24,6 +24,8 @@ import {
   ShoppingBag,
   ExternalLink,
   Lock,
+  Eye,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -106,6 +108,7 @@ export function MerchantPosConsole({
   const [merchantKey, setMerchantKey] = React.useState('');
   const [merchantName, setMerchantName] = React.useState('');
   const [subscriptionUnlocked, setSubscriptionUnlocked] = React.useState(merchantType === 'courier');
+  const [showLockOverlay, setShowLockOverlay] = React.useState(true);
   const [stripeConnected, setStripeConnected] = React.useState(false);
   const [stripeStatusReason, setStripeStatusReason] = React.useState('');
   const [catalogItems, setCatalogItems] = React.useState<MerchantPosCatalogItem[]>([]);
@@ -474,52 +477,151 @@ export function MerchantPosConsole({
     );
   }
 
-  if (merchantType !== 'courier' && !subscriptionUnlocked) {
-    const billingHref = merchantType === 'enterprise' ? '/enterprise/billing' : '/business/billing';
-    const listingsHref = merchantType === 'enterprise' ? '/enterprise/groups' : '/business/listings';
-    return (
-      <div className="max-w-2xl mx-auto py-10">
-        <Card className="border-t-4 border-t-amber-500 shadow-lg overflow-hidden">
-          <CardHeader className="text-center space-y-3 bg-gradient-to-b from-amber-50/70 to-transparent dark:from-amber-950/30 pb-4">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-600 flex items-center justify-center">
-              <Lock className="h-7 w-7" />
-            </div>
-            <Badge className="mx-auto bg-amber-500 text-slate-950 font-bold text-[10px] uppercase tracking-wider">
-              Subscriber Perk &bull; 0% Commission POS
-            </Badge>
-            <CardTitle className="text-2xl font-black">{roleHeading}</CardTitle>
-            <CardDescription className="text-sm max-w-lg mx-auto leading-relaxed">
-              The Mobile Event Till &amp; Quick-Pay QR Standee console is included as a free perk with any active{' '}
-              <strong>{merchantType === 'enterprise' ? 'Enterprise' : 'Business'} Listing or Storefront subscription</strong>{' '}
-              for <strong>{merchantName || 'this account'}</strong>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-xs text-center">
-            <div className="rounded-xl border bg-muted/30 p-4 text-left space-y-1.5">
-              <p className="font-bold text-foreground">What unlocks automatically once subscribed:</p>
-              <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-                <li>Take Apple Pay, Google Pay &amp; Card payments at markets &amp; events using just your phone</li>
-                <li>One-click import of your Virtual High Street shop products into your mobile till</li>
-                <li>Printable reusable Quick-Pay QR counter standees &amp; CSV sales receipts</li>
-                <li><strong>0% Community Hub commission</strong> (standard Stripe card processing fee only)</li>
-              </ul>
-            </div>
-            <div className="flex flex-wrap justify-center gap-3 pt-2">
-              <Button asChild className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold">
-                <Link href={listingsHref}>Activate a Subscription</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={billingHref}>Manage Billing</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const isPreviewLocked = merchantType !== 'courier' && !subscriptionUnlocked;
+  const billingHref = merchantType === 'enterprise' ? '/enterprise/billing' : '/business/billing';
+  const listingsHref = merchantType === 'enterprise' ? '/enterprise/groups' : '/business/listings';
+
+  const displayCatalogItems: MerchantPosCatalogItem[] =
+    isPreviewLocked && catalogItems.length === 0
+      ? [
+          { id: 'demo-1', name: 'Artisan Coffee', pricePence: 350, category: 'Drinks', active: true, createdAt: '' },
+          { id: 'demo-2', name: 'Sourdough Loaf', pricePence: 450, category: 'Bakery', active: true, createdAt: '' },
+          { id: 'demo-3', name: 'Local Honey Jar', pricePence: 650, category: 'Pantry', active: true, createdAt: '' },
+          { id: 'demo-4', name: 'Homemade Cake Slice', pricePence: 380, category: 'Bakery', active: true, createdAt: '' },
+          { id: 'demo-5', name: 'Market Tote Bag', pricePence: 1200, category: 'Merch', active: true, createdAt: '' },
+          { id: 'demo-6', name: 'Local Gift Hamper', pricePence: 2400, category: 'Gifts', active: true, createdAt: '' },
+        ]
+      : catalogItems;
+
+  const displayBasket: MerchantPosLineItem[] =
+    isPreviewLocked && basket.length === 0
+      ? [
+          { name: 'Artisan Coffee', qty: 2, unitPricePence: 350 },
+          { name: 'Sourdough Loaf', qty: 1, unitPricePence: 450 },
+        ]
+      : basket;
+
+  const displayBasketTotalPence = isPreviewLocked && basket.length === 0 ? 1150 : basketTotalPence;
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-5">
+      {/* Sticky/Top Preview Mode Bar when locked */}
+      {isPreviewLocked && (
+        <div className="rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-50 via-white to-teal-50 dark:from-amber-950/40 dark:via-slate-900 dark:to-teal-950/40 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px] uppercase tracking-wider">
+                  Preview Mode &bull; Read-Only
+                </Badge>
+                <span className="font-bold text-foreground">
+                  Subscribe to unlock live contactless QR payments &amp; till controls
+                </span>
+              </div>
+              <p className="text-muted-foreground mt-0.5">
+                You&apos;re viewing a non-functional preview of the Mobile Event Till with sample items.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {!showLockOverlay && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowLockOverlay(true)}
+                className="h-8 text-xs gap-1.5 font-semibold"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                Show Upgrade Info
+              </Button>
+            )}
+            <Button
+              asChild
+              size="sm"
+              className="h-8 text-xs bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold"
+            >
+              <Link href={listingsHref}>Activate a Subscription</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Dismissible Upgrade Popup Overlay (faded till visible behind) */}
+      {isPreviewLocked && showLockOverlay && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Market & Event Mobile Till Subscriber Perk"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[2px]"
+        >
+          <Card className="relative w-full max-w-xl border-t-4 border-t-amber-500 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <button
+              type="button"
+              onClick={() => setShowLockOverlay(false)}
+              className="absolute top-3 right-3 z-10 rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              aria-label="Hide notice and preview till"
+              title="Hide notice & preview till"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <CardHeader className="text-center space-y-3 bg-gradient-to-b from-amber-50/70 to-transparent dark:from-amber-950/30 pb-4">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-600 flex items-center justify-center">
+                <Lock className="h-7 w-7" />
+              </div>
+              <Badge className="mx-auto bg-amber-500 text-slate-950 font-bold text-[10px] uppercase tracking-wider">
+                Subscriber Perk &bull; 0% Commission POS
+              </Badge>
+              <CardTitle className="text-2xl font-black">{roleHeading}</CardTitle>
+              <CardDescription className="text-sm max-w-lg mx-auto leading-relaxed">
+                The Mobile Event Till &amp; Quick-Pay QR Standee console is included as a free perk with any active{' '}
+                <strong>{merchantType === 'enterprise' ? 'Enterprise' : 'Business'} Listing or Storefront subscription</strong>{' '}
+                for <strong>{merchantName || 'this account'}</strong>.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-xs text-center">
+              <div className="rounded-xl border bg-muted/30 p-4 text-left space-y-1.5">
+                <p className="font-bold text-foreground">What unlocks automatically once subscribed:</p>
+                <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+                  <li>Take Apple Pay, Google Pay &amp; Card payments at markets &amp; events using just your phone</li>
+                  <li>One-click import of your Virtual High Street shop products into your mobile till</li>
+                  <li>Printable reusable Quick-Pay QR counter standees &amp; CSV sales receipts</li>
+                  <li><strong>0% Community Hub commission</strong> (standard Stripe card processing fee only)</li>
+                </ul>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+                <Button asChild className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold">
+                  <Link href={listingsHref}>Activate a Subscription</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href={billingHref}>Manage Billing</Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setShowLockOverlay(false)}
+                  className="gap-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Hide &amp; Preview Till
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Real Till Console — faded & non-functional when unsubscribed */}
+      <div
+        aria-disabled={isPreviewLocked}
+        className={
+          isPreviewLocked
+            ? 'space-y-6 opacity-55 pointer-events-none select-none grayscale-[15%] transition-opacity'
+            : 'space-y-6'
+        }
+      >
       {/* Hero Banner */}
       <div className="rounded-2xl overflow-hidden border-2 border-teal-300/80 dark:border-teal-700/60 shadow-md bg-gradient-to-r from-slate-900 via-teal-800 to-sky-700 text-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -658,13 +760,13 @@ export function MerchantPosConsole({
                   )}
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {catalogItems.length === 0 ? (
+                  {displayCatalogItems.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-6 border border-dashed rounded-xl">
                       No quick-tap items yet. Add items below{merchantType !== 'courier' ? ' or click "Import Shop Products"' : ''}, or type a custom amount on the right.
                     </p>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                      {catalogItems.map((item) => (
+                      {displayCatalogItems.map((item) => (
                         <div
                           key={item.id}
                           className="relative group rounded-xl border bg-card hover:border-teal-500 transition-colors p-3 flex flex-col justify-between gap-1.5"
@@ -732,7 +834,7 @@ export function MerchantPosConsole({
                   <CardTitle className="text-base font-bold flex items-center justify-between">
                     <span>Current Sale</span>
                     <span className="text-xl font-black text-teal-700 dark:text-teal-300">
-                      {formatGbp(basketTotalPence)}
+                      {formatGbp(displayBasketTotalPence)}
                     </span>
                   </CardTitle>
                 </CardHeader>
@@ -751,9 +853,9 @@ export function MerchantPosConsole({
                     />
                   </div>
 
-                  {basket.length > 0 && (
+                  {displayBasket.length > 0 && (
                     <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                      {basket.map((line, idx) => (
+                      {displayBasket.map((line, idx) => (
                         <div
                           key={`${line.name}-${idx}`}
                           className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-2"
@@ -1086,6 +1188,7 @@ export function MerchantPosConsole({
           </DialogContent>
         )}
       </Dialog>
+      </div>
     </div>
   );
 }
