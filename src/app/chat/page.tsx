@@ -64,6 +64,7 @@ import {
   canAccessChat,
   canChatWithTarget,
   canContactPlatformSupport,
+  getActiveCommunityId,
   getChatRoleLabel,
   getChatTier,
 } from '@/lib/chat-permissions';
@@ -338,7 +339,20 @@ export function ChatPageContent() {
             setLoadingConversations(false);
         });
         
-        const membersQuery = query(collection(db, 'users'));
+        const activeCommId = getActiveCommunityId(userProfile);
+        if (!activeCommId) {
+            setTeamMembers([]);
+            return () => {
+                unsubscribeConvos();
+                unsubscribeReadStatus();
+            };
+        }
+
+        // Security & Privacy: query ONLY users registered in this exact active community
+        const membersQuery = query(
+            collection(db, 'users'),
+            where('communityId', '==', activeCommId)
+        );
         const unsubscribeMembers = onSnapshot(membersQuery, (snapshot) => {
             const members: TeamMember[] = [];
             snapshot.forEach(docSnap => {

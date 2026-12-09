@@ -16,25 +16,24 @@ export function getChatTier(profile: any): ChatTier {
   const role = norm(profile.role);
   const perms = profile.permissions || {};
 
-  // 1. HQ Staff / Site Admins
-  const staffRoles = ['admin', 'administrator', 'superadmin', 'owner', 'staff'];
-  if (
-    staffRoles.includes(accountType) ||
-    staffRoles.includes(role) ||
-    profile.isAdmin === true ||
-    profile.isStaff === true
-  ) {
-    return 'staff_admin';
-  }
-
-  // 2. Community Leaders & Leader Back-Office Team
-  const leaderRoles = ['leader', 'president', 'vice-president', 'community_leader'];
+  // 1. Community Leaders & Leader Back-Office Team
+  // Note: In the Main Community Hub App, owner/admin accounts operating in a community
+  // act as Community Leaders scoped strictly to their active community.
+  const leaderRoles = [
+    'leader',
+    'president',
+    'vice-president',
+    'community_leader',
+    'owner',
+    'admin',
+    'administrator',
+    'superadmin',
+  ];
   const communityRolesObj = profile.communityRoles || {};
   const hasCommunityLeaderRole = Object.values(communityRolesObj).some((cr: any) => {
     const r = norm(cr?.role);
     return (
       leaderRoles.includes(r) ||
-      r === 'admin' ||
       r === 'moderator' ||
       cr?.permissions?.hasBackOfficeAccess === true
     );
@@ -43,12 +42,14 @@ export function getChatTier(profile: any): ChatTier {
     leaderRoles.includes(accountType) ||
     leaderRoles.includes(role) ||
     hasCommunityLeaderRole ||
-    perms.hasBackOfficeAccess === true
+    perms.hasBackOfficeAccess === true ||
+    profile.isAdmin === true ||
+    profile.isStaff === true
   ) {
     return 'community_leader';
   }
 
-  // 3. Multi-Community / Regional / National / Enterprise Back-Office Accounts
+  // 2. Multi-Community / Regional / National / Enterprise Back-Office Accounts
   const regionalNationalRoles = [
     'regional',
     'regional_network',
@@ -68,7 +69,7 @@ export function getChatTier(profile: any): ChatTier {
     return 'regional_national_enterprise';
   }
 
-  // 4. Community-Scoped Back-Office Accounts (Business, Courier, Reporter, Police Liaison)
+  // 3. Community-Scoped Back-Office Accounts (Business, Courier, Reporter, Police Liaison)
   const communityBackOfficeRoles = [
     'business',
     'courier',
@@ -78,9 +79,14 @@ export function getChatTier(profile: any): ChatTier {
     'police-liaison-officer',
     'police_liaison',
   ];
+  const hasCommunityBackOfficeRole = Object.values(communityRolesObj).some((cr: any) => {
+    const r = norm(cr?.role);
+    return communityBackOfficeRoles.includes(r);
+  });
   if (
     communityBackOfficeRoles.includes(accountType) ||
     communityBackOfficeRoles.includes(role) ||
+    hasCommunityBackOfficeRole ||
     perms.isBusinessOwner === true ||
     perms.isCourier === true ||
     perms.isReporter === true ||
@@ -150,6 +156,26 @@ function sharesAnyCommunity(a: any, b: any): boolean {
   return false;
 }
 
+export function getActiveCommunityId(profile: any): string {
+  if (!profile) return '';
+  return (
+    String(
+      profile.impersonating?.communityId ||
+        profile.communityId ||
+        profile.homeCommunityId ||
+        profile.primaryHomeCommunityId ||
+        profile.primaryCommunityId ||
+        ''
+    ).trim()
+  );
+}
+
+function isTargetRegisteredInCommunity(targetProfile: any, activeCommunityId: string): boolean {
+  if (!activeCommunityId || !targetProfile) return false;
+  const targetIds = getUserLinkedCommunityIds(targetProfile);
+  return targetIds.has(activeCommunityId);
+}
+
 export function canChatWithTarget(viewerProfile: any, targetProfile: any): boolean {
   if (!viewerProfile || !targetProfile) return false;
   const viewerTier = getChatTier(viewerProfile);
@@ -158,41 +184,30 @@ export function canChatWithTarget(viewerProfile: any, targetProfile: any): boole
   // Basic users never have access to chat and are always hidden from the directory
   if (viewerTier === 'basic' || targetTier === 'basic') return false;
 
-  // HQ Staff / Admin team: can chat with fellow staff, Community Leaders, and Regional/National/Enterprise
-  if (viewerTier === 'staff_admin') {
-    return (
-      targetTier === 'staff_admin' ||
-      targetTier === 'community_leader' ||
-      targetTier === 'regional_national_enterprise'
-    );
-  }
+  const activeCommunityId = getActiveCommunityId(viewerProfile);
+  if (!activeCommunityId) return false;
+
+  // Strict privacy: target MUST be registered in the viewer's active community
+  if (!isTargetRegisteredInCommunity(targetProfile, activeCommunityId)) return false;
 
   // Community Leaders: can chat ONLY with back-office members & fellow leaders
-  // registered in the exact same community. Individual admin accounts are hidden
-  // (Leaders use the single generic "Platform Administration" channel instead).
+  // registered in their exact active community.
+  // (To contact HQ Admins, Leaders use the generic "Platform Administration" channel.)
   if (viewerTier === 'community_leader') {
-    if (targetTier === 'staff_admin') return false;
-    return sharesAnyCommunity(viewerProfile, targetProfile);
+    return true;
   }
 
-  // Regional / National / Enterprise: can chat with Community Leaders of their
-  // registered/covered communities (if linked). Individual admin accounts are hidden
-  // (they use the single generic "Platform Administration" channel instead).
+  // Regional / National / Enterprise: can chat ONLY with Community Leaders
+  // registered in their active community (plus generic "Platform Administration").
   if (viewerTier === 'regional_national_enterprise') {
-    if (targetTier === 'staff_admin') return false;
-    if (targetTier === 'community_leader') {
-      return sharesAnyCommunity(viewerProfile, targetProfile);
-    }
-    return false;
+    return targetTier === 'community_leader';
   }
 
   // Community Back-Office (Business, Courier, Reporter, Police Liaison):
-  // can ONLY chat with their Community Leaders
+  // can chat ONLY with Community Leaders registered in their active community.
+  // Cannot see or message other businesses/back-office peers.
   if (viewerTier === 'community_backoffice') {
-    if (targetTier === 'community_leader') {
-      return sharesAnyCommunity(viewerProfile, targetProfile);
-    }
-    return false;
+    return targetTier === 'community_leader';
   }
 
   return false;
