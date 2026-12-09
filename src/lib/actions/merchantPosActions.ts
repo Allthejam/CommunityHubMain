@@ -84,6 +84,7 @@ async function resolveMerchantAccess(
   merchantName: string;
   operatorName: string;
   stripeAccountId: string | null;
+  hasActiveSubscription: boolean;
   error?: string;
 }> {
   const merchantKey = makeMerchantKey(merchantType, merchantId);
@@ -94,6 +95,7 @@ async function resolveMerchantAccess(
       merchantName: '',
       operatorName: '',
       stripeAccountId: null,
+      hasActiveSubscription: false,
       error: 'Missing user or merchant ID.',
     };
   }
@@ -106,6 +108,7 @@ async function resolveMerchantAccess(
       merchantName: '',
       operatorName: '',
       stripeAccountId: null,
+      hasActiveSubscription: false,
       error: 'User profile not found.',
     };
   }
@@ -132,6 +135,7 @@ async function resolveMerchantAccess(
         merchantName: '',
         operatorName,
         stripeAccountId: null,
+        hasActiveSubscription: false,
         error: 'Courier back-office access required.',
       };
     }
@@ -149,6 +153,7 @@ async function resolveMerchantAccess(
       merchantName,
       operatorName,
       stripeAccountId: targetData.courierStripeAccountId || targetData.stripeAccountId || null,
+      hasActiveSubscription: true, // Couriers do not require a business subscription
     };
   }
 
@@ -161,6 +166,7 @@ async function resolveMerchantAccess(
       merchantName: '',
       operatorName,
       stripeAccountId: null,
+      hasActiveSubscription: false,
       error: 'Business / Enterprise profile not found.',
     };
   }
@@ -180,9 +186,18 @@ async function resolveMerchantAccess(
       merchantName: '',
       operatorName,
       stripeAccountId: null,
+      hasActiveSubscription: false,
       error: 'You do not have back-office access to this business.',
     };
   }
+
+  // Require at least 1 active paid subscription (Listing or Storefront) for Business & Enterprise
+  const hasActiveSubscription =
+    (b.status === 'Subscribed' && b.isFreeListing !== true) ||
+    Boolean(b.listingStripeSubscriptionId) ||
+    Boolean(b.stripeSubscriptionId) ||
+    b.storefrontSubscription === true ||
+    Boolean(b.storefrontStripeSubscriptionId);
 
   return {
     allowed: true,
@@ -190,6 +205,7 @@ async function resolveMerchantAccess(
     merchantName: b.businessName || b.name || 'Local Business',
     operatorName,
     stripeAccountId: b.stripeAccountId || null,
+    hasActiveSubscription,
   };
 }
 
@@ -285,6 +301,7 @@ export async function getMerchantPosOverviewAction(params: {
   success: boolean;
   merchantKey?: string;
   merchantName?: string;
+  subscriptionUnlocked?: boolean;
   stripeConnected?: boolean;
   stripeStatusReason?: string;
   catalogItems?: MerchantPosCatalogItem[];
@@ -351,6 +368,7 @@ export async function getMerchantPosOverviewAction(params: {
       success: true,
       merchantKey: access.merchantKey,
       merchantName: access.merchantName,
+      subscriptionUnlocked: access.hasActiveSubscription,
       stripeConnected: stripeStatus.connected,
       stripeStatusReason: stripeStatus.reason,
       catalogItems,
@@ -468,6 +486,9 @@ export async function createMerchantPosCatalogItemAction(params: {
       params.merchantId
     );
     if (!access.allowed) return { success: false, error: access.error };
+    if (!access.hasActiveSubscription) {
+      return { success: false, error: 'An active Listing or Storefront subscription is required to use the Mobile Event Till.' };
+    }
 
     const name = params.name?.trim();
     const pricePence = Math.round(Number(params.pricePounds) * 100);
@@ -541,6 +562,9 @@ export async function createMerchantQrPotAction(params: {
       params.merchantId
     );
     if (!access.allowed) return { success: false, error: access.error };
+    if (!access.hasActiveSubscription) {
+      return { success: false, error: 'An active Listing or Storefront subscription is required to create Quick-Pay QR standees.' };
+    }
 
     const title = params.title?.trim();
     if (!title) return { success: false, error: 'QR standee title is required.' };
@@ -629,6 +653,9 @@ export async function createMerchantPosQrCheckoutAction(params: {
       params.merchantId
     );
     if (!access.allowed) return { success: false, error: access.error };
+    if (!access.hasActiveSubscription) {
+      return { success: false, error: 'An active Listing or Storefront subscription is required to accept Mobile Event Till payments.' };
+    }
 
     const stripeStatus = await verifyStripeConnectReady(access.stripeAccountId);
     if (!stripeStatus.connected || !access.stripeAccountId) {
@@ -838,6 +865,9 @@ export async function recordMerchantCashSaleAction(params: {
       params.merchantId
     );
     if (!access.allowed) return { success: false, error: access.error };
+    if (!access.hasActiveSubscription) {
+      return { success: false, error: 'An active Listing or Storefront subscription is required to use the Mobile Event Till.' };
+    }
 
     const cleanItems: MerchantPosLineItem[] = (params.items || [])
       .filter((i) => i.qty > 0 && i.unitPricePence > 0)

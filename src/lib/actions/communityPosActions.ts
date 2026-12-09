@@ -482,40 +482,38 @@ export async function createPosQrCheckoutAction(params: {
     const stripe = new Stripe(stripeSecret, { apiVersion: '2025-07-30.basil' as any });
 
     // Omit payment_method_types so Stripe Dynamic Payment Methods offer Apple Pay, Google Pay, Card, Link, Pay by Bank, etc.
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      line_items: cleanItems.map((item) => ({
-        price_data: {
-          currency: 'gbp',
-          product_data: {
-            name: item.name,
+    // Direct Charge on the community's connected Stripe account:
+    // 0% Community Hub commission — Stripe deducts its exact card fee directly from the community's payout.
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: 'payment',
+        line_items: cleanItems.map((item) => ({
+          price_data: {
+            currency: 'gbp',
+            product_data: {
+              name: item.name,
+            },
+            unit_amount: item.unitPricePence,
           },
-          unit_amount: item.unitPricePence,
+          quantity: item.qty,
+        })),
+        success_url: `${baseUrl}/donate/${params.communityId}?status=success&req=${requestRef.id}&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/donate/${params.communityId}?status=cancelled&req=${requestRef.id}`,
+        metadata: {
+          pt: 'community_pos',
+          cid: params.communityId,
+          reqId: requestRef.id,
+          potId: params.potId || '',
+          potTitle: potTitle.slice(0, 120),
+          ev: (params.eventName || '').slice(0, 120),
+          opUid: params.uid,
+          opName: auth.operatorName.slice(0, 80),
+          tg: transferGroup,
+          itemsJson: JSON.stringify(cleanItems).slice(0, 480),
         },
-        quantity: item.qty,
-      })),
-      payment_intent_data: {
-        application_fee_amount: calculateEstimatedStripeFeePence(totalPence),
-        transfer_data: {
-          destination: commData.stripeAccountId,
-        },
-        transfer_group: transferGroup,
       },
-      success_url: `${baseUrl}/donate/${params.communityId}?status=success&req=${requestRef.id}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/donate/${params.communityId}?status=cancelled&req=${requestRef.id}`,
-      metadata: {
-        pt: 'community_pos',
-        cid: params.communityId,
-        reqId: requestRef.id,
-        potId: params.potId || '',
-        potTitle: potTitle.slice(0, 120),
-        ev: (params.eventName || '').slice(0, 120),
-        opUid: params.uid,
-        opName: auth.operatorName.slice(0, 80),
-        tg: transferGroup,
-        itemsJson: JSON.stringify(cleanItems).slice(0, 480),
-      },
-    });
+      { stripeAccount: commData.stripeAccountId }
+    );
 
     await requestRef.set({
       amountPence: totalPence,
@@ -527,6 +525,7 @@ export async function createPosQrCheckoutAction(params: {
       operatorName: auth.operatorName,
       status: 'pending',
       stripeSessionId: session.id,
+      stripeAccountId: commData.stripeAccountId,
       stripeUrl: session.url,
       createdAt: new Date().toISOString(),
       paidAt: null,
@@ -570,7 +569,11 @@ export async function getPosPaymentRequestStatusAction(params: {
         const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
           apiVersion: '2025-07-30.basil' as any,
         });
-        const syncRes = await syncCommunityCheckoutSession(stripe, data.stripeSessionId);
+        const syncRes = await syncCommunityCheckoutSession(
+          stripe,
+          data.stripeSessionId,
+          data.stripeAccountId || undefined
+        );
         if (syncRes.synced) {
           return {
             success: true,
@@ -604,8 +607,17 @@ export async function confirmCommunityPosCheckoutSessionAction(params: {
     if (!stripeSecret || !params.sessionId || !params.communityId) {
       return { success: false };
     }
+    const { firestore } = initializeAdminApp();
+    const commDoc = await firestore.collection('communities').doc(params.communityId).get();
+    const commStripeAccountId = commDoc.data()?.stripeAccountId || undefined;
     const stripe = new Stripe(stripeSecret, { apiVersion: '2025-07-30.basil' as any });
-    const syncRes = await syncCommunityCheckoutSession(stripe, params.sessionId);
+    let syncRes;
+    try {
+      syncRes = await syncCommunityCheckoutSession(stripe, params.sessionId, commStripeAccountId);
+    } catch {
+      // Fallback for any older platform-level destination charge sessions
+      syncRes = await syncCommunityCheckoutSession(stripe, params.sessionId);
+    }
     return {
       success: syncRes.synced,
       receiptNumber: syncRes.receiptNumber || null,
@@ -803,6 +815,7 @@ export async function createPublicDonationCheckoutAction(params: {
   communityId: string;
   potId?: string | null;
   amountPence: number;
+  coverFee?: boolean;
   donorName?: string;
   donorNote?: string;
 }) {
@@ -810,10 +823,12 @@ export async function createPublicDonationCheckoutAction(params: {
     const stripeSecret = process.env.STRIPE_SECRET_KEY;
     if (!stripeSecret) return { success: false, error: 'Stripe configuration missing.' };
 
-    const amountPence = Math.round(params.amountPence);
-    if (!Number.isFinite(amountPence) || amountPence < 100) {
+    const baseAmountPence = Math.round(params.amountPence);
+    if (!Number.isFinite(baseAmountPence) || baseAmountPence < 100) {
       return { success: false, error: 'Minimum donation is £1.00.' };
     }
+    const feeTopUpPence = params.coverFee ? calculateEstimatedStripeFeePence(baseAmountPence) : 0;
+    const amountPence = baseAmountPence + feeTopUpPence;
 
     const { firestore } = initializeAdminApp();
     const commDoc = await firestore.collection('communities').doc(params.communityId).get();
@@ -857,42 +872,39 @@ export async function createPublicDonationCheckoutAction(params: {
     const transferGroup = `tg_don_${Date.now()}_${params.communityId.substring(0, 6)}`;
     const stripe = new Stripe(stripeSecret, { apiVersion: '2025-07-30.basil' as any });
 
-    // Omit payment_method_types so Stripe Dynamic Payment Methods offer Apple Pay, Google Pay, Card, Link, Pay by Bank, etc.
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      line_items: [
-        {
-          price_data: {
-            currency: 'gbp',
-            product_data: {
-              name: potTitle,
-              description: eventName ? `${commData.name || 'Community'} • ${eventName}` : (commData.name || 'Community Donation'),
+    // Direct Charge on the community's connected Stripe account:
+    // 0% Community Hub commission — Stripe deducts its exact card fee directly from the community's payout.
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: 'payment',
+        line_items: [
+          {
+            price_data: {
+              currency: 'gbp',
+              product_data: {
+                name: potTitle,
+                description: eventName ? `${commData.name || 'Community'} • ${eventName}` : (commData.name || 'Community Donation'),
+              },
+              unit_amount: amountPence,
             },
-            unit_amount: amountPence,
+            quantity: 1,
           },
-          quantity: 1,
+        ],
+        success_url: `${baseUrl}/donate/${params.communityId}?status=success&session_id={CHECKOUT_SESSION_ID}${params.potId ? `&pot=${params.potId}` : ''}`,
+        cancel_url: `${baseUrl}/donate/${params.communityId}?status=cancelled${params.potId ? `&pot=${params.potId}` : ''}`,
+        metadata: {
+          pt: 'community_donation',
+          cid: params.communityId,
+          potId: params.potId || '',
+          potTitle: potTitle.slice(0, 120),
+          ev: eventName.slice(0, 120),
+          dn: (params.donorName || '').trim().slice(0, 80),
+          dNote: (params.donorNote || '').trim().slice(0, 200),
+          tg: transferGroup,
         },
-      ],
-      payment_intent_data: {
-        application_fee_amount: calculateEstimatedStripeFeePence(amountPence),
-        transfer_data: {
-          destination: commData.stripeAccountId,
-        },
-        transfer_group: transferGroup,
       },
-      success_url: `${baseUrl}/donate/${params.communityId}?status=success&session_id={CHECKOUT_SESSION_ID}${params.potId ? `&pot=${params.potId}` : ''}`,
-      cancel_url: `${baseUrl}/donate/${params.communityId}?status=cancelled${params.potId ? `&pot=${params.potId}` : ''}`,
-      metadata: {
-        pt: 'community_donation',
-        cid: params.communityId,
-        potId: params.potId || '',
-        potTitle: potTitle.slice(0, 120),
-        ev: eventName.slice(0, 120),
-        dn: (params.donorName || '').trim().slice(0, 80),
-        dNote: (params.donorNote || '').trim().slice(0, 200),
-        tg: transferGroup,
-      },
-    });
+      { stripeAccount: commData.stripeAccountId }
+    );
 
     return { success: true, url: session.url };
   } catch (error: any) {

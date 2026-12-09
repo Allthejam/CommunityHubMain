@@ -402,6 +402,26 @@ export default function LeaderEventTillPage() {
         </div>
       </div>
 
+      {/* Transparent Stripe Fee & 0% Platform Commission Notice */}
+      <Card className="border-sky-200 dark:border-sky-800/60 bg-sky-50/60 dark:bg-sky-950/20">
+        <CardContent className="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-start gap-2.5 text-sky-950 dark:text-sky-100">
+            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-bold">
+                0% Community Hub Commission &bull; Standard Stripe Processing Fees Apply Per Card/QR Transaction
+              </p>
+              <p className="text-sky-900/80 dark:text-sky-200/80 leading-relaxed">
+                Community Hub takes <strong>£0 commission</strong> on your Event Till &amp; QR Pot takings. Every card/QR payment goes directly to your community&apos;s connected Stripe account, and Stripe automatically deducts its standard processing fee from the amount taken (typically <strong>1.5% + 20p</strong> for standard UK cards; higher for European/international cards). <strong>Cash sales carry £0 fees.</strong>
+              </p>
+            </div>
+          </div>
+          <Badge className="bg-emerald-600 text-white shrink-0 w-fit text-[10px] font-bold">
+            0% Platform Fee
+          </Badge>
+        </CardContent>
+      </Card>
+
       {!stripeConnected && (
         <Card className="border-amber-300 bg-amber-50/70">
           <CardContent className="py-4 flex flex-wrap items-center justify-between gap-3">

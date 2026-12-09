@@ -119,9 +119,20 @@ export default function PublicCommunityDonatePage() {
       .finally(() => setLoading(false));
   }, [communityId, potId, requestId]);
 
+  const [coverFee, setCoverFee] = useState(false);
+
   const effectivePence = customPounds.trim()
     ? Math.round(parseFloat(customPounds) * 100)
     : Math.round(selectedPounds * 100);
+
+  const estimatedFeePence =
+    Number.isFinite(effectivePence) && effectivePence >= 100
+      ? Math.round(effectivePence * 0.015 + 20)
+      : 0;
+  const totalPayPence =
+    Number.isFinite(effectivePence) && effectivePence >= 100
+      ? effectivePence + (coverFee ? estimatedFeePence : 0)
+      : 0;
 
   const handleDonationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,6 +148,7 @@ export default function PublicCommunityDonatePage() {
         communityId,
         potId,
         amountPence: effectivePence,
+        coverFee,
         donorName,
         donorNote,
       });
@@ -375,6 +387,24 @@ export default function PublicCommunityDonatePage() {
                     />
                   </div>
 
+                  {estimatedFeePence > 0 && (
+                    <label
+                      htmlFor="cover-fee-checkbox"
+                      className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs cursor-pointer"
+                    >
+                      <input
+                        id="cover-fee-checkbox"
+                        type="checkbox"
+                        checked={coverFee}
+                        onChange={(e) => setCoverFee(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span className="text-emerald-950 leading-relaxed">
+                        <strong>Add {formatGbp(estimatedFeePence)}</strong> to cover the Stripe card fee so <strong>100% of my {formatGbp(effectivePence)}</strong> goes to {communityName} (Community Hub takes 0% commission).
+                      </span>
+                    </label>
+                  )}
+
                   <div>
                     <Button
                       type="submit"
@@ -389,7 +419,7 @@ export default function PublicCommunityDonatePage() {
                       ) : (
                         <>
                           <CreditCard className="mr-2 h-5 w-5" />
-                          Pay {Number.isFinite(effectivePence) ? formatGbp(effectivePence) : '£0.00'}
+                          Pay {totalPayPence > 0 ? formatGbp(totalPayPence) : '£0.00'}
                         </>
                       )}
                     </Button>

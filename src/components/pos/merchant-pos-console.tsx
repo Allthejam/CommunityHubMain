@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import QRCode from 'qrcode';
 import {
   QrCode,
@@ -22,6 +23,7 @@ import {
   Sparkles,
   ShoppingBag,
   ExternalLink,
+  Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -103,6 +105,7 @@ export function MerchantPosConsole({
   const [loading, setLoading] = React.useState(true);
   const [merchantKey, setMerchantKey] = React.useState('');
   const [merchantName, setMerchantName] = React.useState('');
+  const [subscriptionUnlocked, setSubscriptionUnlocked] = React.useState(merchantType === 'courier');
   const [stripeConnected, setStripeConnected] = React.useState(false);
   const [stripeStatusReason, setStripeStatusReason] = React.useState('');
   const [catalogItems, setCatalogItems] = React.useState<MerchantPosCatalogItem[]>([]);
@@ -152,6 +155,7 @@ export function MerchantPosConsole({
     if (res.success) {
       setMerchantKey(res.merchantKey || '');
       setMerchantName(res.merchantName || '');
+      setSubscriptionUnlocked(merchantType === 'courier' ? true : Boolean(res.subscriptionUnlocked));
       setStripeConnected(Boolean(res.stripeConnected));
       setStripeStatusReason(res.stripeStatusReason || '');
       setCatalogItems(res.catalogItems || []);
@@ -470,6 +474,50 @@ export function MerchantPosConsole({
     );
   }
 
+  if (merchantType !== 'courier' && !subscriptionUnlocked) {
+    const billingHref = merchantType === 'enterprise' ? '/enterprise/billing' : '/business/billing';
+    const listingsHref = merchantType === 'enterprise' ? '/enterprise/groups' : '/business/listings';
+    return (
+      <div className="max-w-2xl mx-auto py-10">
+        <Card className="border-t-4 border-t-amber-500 shadow-lg overflow-hidden">
+          <CardHeader className="text-center space-y-3 bg-gradient-to-b from-amber-50/70 to-transparent dark:from-amber-950/30 pb-4">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-600 flex items-center justify-center">
+              <Lock className="h-7 w-7" />
+            </div>
+            <Badge className="mx-auto bg-amber-500 text-slate-950 font-bold text-[10px] uppercase tracking-wider">
+              Subscriber Perk &bull; 0% Commission POS
+            </Badge>
+            <CardTitle className="text-2xl font-black">{roleHeading}</CardTitle>
+            <CardDescription className="text-sm max-w-lg mx-auto leading-relaxed">
+              The Mobile Event Till &amp; Quick-Pay QR Standee console is included as a free perk with any active{' '}
+              <strong>{merchantType === 'enterprise' ? 'Enterprise' : 'Business'} Listing or Storefront subscription</strong>{' '}
+              for <strong>{merchantName || 'this account'}</strong>.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-xs text-center">
+            <div className="rounded-xl border bg-muted/30 p-4 text-left space-y-1.5">
+              <p className="font-bold text-foreground">What unlocks automatically once subscribed:</p>
+              <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+                <li>Take Apple Pay, Google Pay &amp; Card payments at markets &amp; events using just your phone</li>
+                <li>One-click import of your Virtual High Street shop products into your mobile till</li>
+                <li>Printable reusable Quick-Pay QR counter standees &amp; CSV sales receipts</li>
+                <li><strong>0% Community Hub commission</strong> (standard Stripe card processing fee only)</li>
+              </ul>
+            </div>
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <Button asChild className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold">
+                <Link href={listingsHref}>Activate a Subscription</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href={billingHref}>Manage Billing</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Hero Banner */}
@@ -546,6 +594,24 @@ export function MerchantPosConsole({
           </Button>
         </div>
       )}
+
+      {/* Transparent Stripe Fee & 0% Platform Commission Notice */}
+      <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/60 dark:bg-sky-950/20 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="flex items-start gap-2.5 text-sky-950 dark:text-sky-100">
+          <CreditCard className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="font-bold">
+              0% Community Hub Commission &bull; Stripe Card Processing Fees Apply Per Transaction
+            </p>
+            <p className="text-sky-900/80 dark:text-sky-200/80 leading-relaxed">
+              Community Hub takes <strong>£0 commission</strong>. Card &amp; QR payments go directly into your connected Stripe account, and Stripe deducts its standard processing fee from each transaction (typically <strong>1.5% + 20p</strong> for standard UK cards; higher for European/international cards). <strong>Cash sales logged here have £0 fees.</strong>
+            </p>
+          </div>
+        </div>
+        <Badge className="bg-emerald-600 text-white shrink-0 w-fit text-[10px] font-bold">
+          0% Platform Fee
+        </Badge>
+      </div>
 
       {/* Main Tabs */}
       <Tabs defaultValue="till" className="space-y-4">

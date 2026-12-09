@@ -15,13 +15,18 @@ export function calculateEstimatedStripeFeePence(totalAmountPence: number): numb
  */
 export async function syncCommunityCheckoutSession(
   stripe: Stripe,
-  sessionInput: Stripe.Checkout.Session | string
+  sessionInput: Stripe.Checkout.Session | string,
+  stripeAccountId?: string | null
 ): Promise<{ synced: boolean; receiptNumber?: string; alreadyRecorded?: boolean }> {
   const session =
     typeof sessionInput === 'string'
-      ? await stripe.checkout.sessions.retrieve(sessionInput, {
-          expand: ['payment_intent.latest_charge'],
-        })
+      ? await stripe.checkout.sessions.retrieve(
+          sessionInput,
+          {
+            expand: ['payment_intent.latest_charge'],
+          },
+          stripeAccountId ? { stripeAccount: stripeAccountId } : undefined
+        )
       : sessionInput;
 
   if (session.payment_status !== 'paid') {
@@ -107,13 +112,15 @@ export async function syncCommunityCheckoutSession(
   const commDoc = await firestore.doc(`communities/${communityId}`).get();
   const commStripeAccountId = commDoc.data()?.stripeAccountId;
 
+  const isDirectCharge = Boolean(stripeAccountId);
   let stripeTransferId: string | null = existingTransferId;
-  let transferStatus: 'transferred' | 'pending_connect' | 'failed' = isDestinationCharge
-    ? 'transferred'
-    : 'pending_connect';
+  let transferStatus: 'transferred' | 'pending_connect' | 'failed' =
+    isDirectCharge || isDestinationCharge
+      ? 'transferred'
+      : 'pending_connect';
 
-  // Fallback transfer only if this was NOT already a destination charge
-  if (!isDestinationCharge && commStripeAccountId && netTransfer > 0) {
+  // Fallback transfer only if this was NOT already a direct or destination charge
+  if (!isDirectCharge && !isDestinationCharge && commStripeAccountId && netTransfer > 0) {
     try {
       const transferData: Stripe.TransferCreateParams = {
         amount: netTransfer,
