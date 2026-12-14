@@ -42,7 +42,8 @@ import {
     BookOpen,
     ShoppingBag,
     Bus,
-    Sun
+    Sun,
+    Route
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
@@ -68,8 +69,8 @@ const mainFeatures = [
     },
     {
         icon: <Compass className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />,
-        title: "Interactive Geofenced Maps",
-        description: "Explore precise digital boundary maps for every community. Receive automatic welcome notifications when traveling into mapped community boundaries."
+        title: "Geofenced Maps & Travel Notices",
+        description: "Explore digital boundary maps for every community and receive GPS-only Community Travel Notices on mobile devices when visiting another town — with a personal Commute List to ignore regular routes."
     },
     {
         icon: <ShieldAlert className="h-6 w-6 text-red-500" />,
@@ -116,6 +117,7 @@ const keyFeaturesList = [
     { icon: <Radio className="h-5 w-5 text-indigo-500" />, title: "Regional Broadcast System", description: "Regional authorities and National Parks can broadcast announcements and alerts across every local hub within their jurisdiction." },
     { icon: <ShieldAlert className="h-5 w-5 text-red-500" />, title: "Community Emergency Action Plan (CEAP)", description: "Event-driven disaster protocols across Wildfire, Flood, Grid Outages, Water Shortages, and Civil Defence with failover refuges and verified situation bulletins." },
     { icon: <Compass className="h-5 w-5 text-emerald-500" />, title: "Geofence & Town Centre Pin", description: "Leaders draw custom GeoJSON community boundaries and can set a High Street centre pin for pinpoint weather and 30-mile travel alerts." },
+    { icon: <Route className="h-5 w-5 text-teal-500" />, title: "Community Travel Notices & Commute List", description: "GPS-enabled mobile devices automatically alert you when visiting another registered community, with a one-tap Commute List in Settings to ignore daily drives (desktop PCs/laptops excluded)." },
     { icon: <MapPin className="h-5 w-5 text-blue-500" />, title: "Live GPS & Wi-Fi Triangulation", description: "Locate hubs instantly with mobile GPS or address/postcode lookup." },
     { icon: <FileText className="h-5 w-5 text-primary" />, title: "Local News & What's On Guides", description: "Dedicated In Town and Around & Surrounding Area guides alongside local news stories, opening hours, and Google Maps links." },
     { icon: <Calendar className="h-5 w-5 text-primary" />, title: "Local Events Calendar", description: "Discover live and upcoming events with start times, recurring schedules, and one-click .ics / Google Calendar export." },
@@ -402,20 +404,23 @@ export function AboutContent({ initialSeoData }: { initialSeoData?: AboutSeoData
                     <div className="space-y-3 text-sm text-muted-foreground">
                         <div className="flex items-start gap-3">
                             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                            <span><strong>Automatic Entry Alerts:</strong> Cross into a mapped community and receive an instant prompt: <em>&ldquo;Welcome to [Community Name]! Would you like to view local updates?&rdquo;</em></span>
+                            <span><strong>Community Travel Notices (Mobile GPS Only):</strong> Cross into another mapped community on a GPS-enabled phone or tablet and receive a friendly notice: <em>&ldquo;We have located you in [Community Name]. Would you like to visit this community to see what is happening here?&rdquo;</em></span>
                         </div>
                         <div className="flex items-start gap-3">
                             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                            <span><strong>Live GPS & Address Search:</strong> Tap <em>Live GPS / Wi-Fi</em> to position the map on your exact coordinates, or search any UK town or postcode directly.</span>
+                            <span><strong>Personal Commute List:</strong> Pass through a neighbouring town every day for work? Tap <em>Add to Commute List</em> to ignore it automatically, and manage or remove communities anytime in Settings.</span>
                         </div>
                         <div className="flex items-start gap-3">
                             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                            <span><strong>Clear Transparency:</strong> Built-in caveats clarify when Wi-Fi IP routing places users at distant data centers, guiding users to mobile GPS or manual town search for 100% accuracy.</span>
+                            <span><strong>GPS-Accurate &amp; Desktop-Safe:</strong> Desktop PCs and laptops (whose internet routing can appear miles away) are automatically excluded, coarse IP estimates are filtered out, and mobile users can tap <em>Locate Me</em> right on the Community Map.</span>
                         </div>
                     </div>
-                    <div className="pt-2">
+                    <div className="pt-2 flex flex-wrap gap-2.5">
                         <Button asChild variant="outline" className="font-semibold border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50">
                             <Link href="/communities">Try the Geofenced Map</Link>
+                        </Button>
+                        <Button asChild variant="ghost" className="font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40">
+                            <Link href="/settings">Manage Commute List</Link>
                         </Button>
                     </div>
                 </div>
