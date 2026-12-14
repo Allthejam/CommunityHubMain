@@ -12,14 +12,33 @@ export type GeofenceCommunity = {
 
 const CACHE_KEY = 'cachedGeofenceCommunities_v1';
 const CACHE_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
+const MAX_GPS_ACCURACY_METERS = 250; // Reject coarse IP/Wi-Fi desktop estimates (usually 1km–50km)
+
+/**
+ * Returns true ONLY on mobile/tablet GPS-capable devices (excludes laptops & desktop PCs).
+ */
+export function isGpsCapableMobileDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isIpadDesktopMode = navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+  const hasCoarsePointer = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  const hasTouch = (navigator.maxTouchPoints || 0) > 0;
+  return isMobileUa || isIpadDesktopMode || (hasCoarsePointer && hasTouch);
+}
 
 export function useGeofence(currentCommunityId: string | null, enabled: boolean = true) {
   const { user } = useUser();
   const db = useFirestore();
-  const [coords, setCoords] = React.useState<{ latitude: number; longitude: number } | null>(null);
+  const [coords, setCoords] = React.useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [enteredCommunity, setEnteredCommunity] = React.useState<{ id: string; name: string } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [shouldFetchQuery, setShouldFetchQuery] = React.useState(false);
+  const [isMobileGpsDevice, setIsMobileGpsDevice] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsMobileGpsDevice(isGpsCapableMobileDevice());
+  }, []);
 
   // Initialize cached communities from localStorage to allow zero-network instant startup
   const [cachedCommunities, setCachedCommunities] = React.useState<GeofenceCommunity[]>(() => {
@@ -38,18 +57,20 @@ export function useGeofence(currentCommunityId: string | null, enabled: boolean 
   });
 
   // Defer database query for geofence boundaries by 3.5s so initial page load gets 100% network bandwidth
+  // Only fetch boundaries if enabled AND on a GPS-capable mobile device
   React.useEffect(() => {
+    if (!enabled || !isMobileGpsDevice) return;
     const timer = setTimeout(() => {
       setShouldFetchQuery(true);
     }, 3500);
     return () => clearTimeout(timer);
-  }, []);
+  }, [enabled, isMobileGpsDevice]);
 
   // Memoized query to fetch all communities with a valid boundary (deferred)
   const communitiesQuery = useMemoFirebase(() => {
-    if (!db || !shouldFetchQuery) return null;
+    if (!db || !shouldFetchQuery || !enabled || !isMobileGpsDevice) return null;
     return query(collection(db, 'communities'), where('boundary', '!=', null));
-  }, [db, shouldFetchQuery]);
+  }, [db, shouldFetchQuery, enabled, isMobileGpsDevice]);
 
   const { data: liveCommunities } = useCollection<GeofenceCommunity>(communitiesQuery);
 
@@ -152,8 +173,14 @@ export function useGeofence(currentCommunityId: string | null, enabled: boolean 
   }, [effectiveCommunities, currentCommunityId, isPointInPolygon, extractPolygons]);
 
 
+  // Re-run boundary check once communities finish loading if we already have a GPS fix
   React.useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !isMobileGpsDevice || !coords || effectiveCommunities.length === 0) return;
+    checkGeofences(coords.latitude, coords.longitude);
+  }, [enabled, isMobileGpsDevice, coords, effectiveCommunities, checkGeofences]);
+
+  React.useEffect(() => {
+    if (!enabled || !isMobileGpsDevice) {
       setCoords(null);
       return;
     }
@@ -166,8 +193,12 @@ export function useGeofence(currentCommunityId: string | null, enabled: boolean 
     let watchId: number;
 
     const successHandler = (position: GeolocationPosition) => {
-      const { latitude, longitude } = position.coords;
-      setCoords({ latitude, longitude });
+      const { latitude, longitude, accuracy } = position.coords;
+      // Ignore coarse IP/cell-tower estimates (> 250m) so only genuine GPS fixes trigger travel notices
+      if (!Number.isFinite(accuracy) || accuracy > MAX_GPS_ACCURACY_METERS) {
+        return;
+      }
+      setCoords({ latitude, longitude, accuracy });
       checkGeofences(latitude, longitude);
     };
 
@@ -177,19 +208,20 @@ export function useGeofence(currentCommunityId: string | null, enabled: boolean 
 
     watchId = navigator.geolocation.watchPosition(successHandler, errorHandler, {
       enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 5000,
+      timeout: 15000,
+      maximumAge: 10000,
     });
 
     return () => {
-      if (watchId) navigator.geolocation.clearWatch(watchId);
+      if (watchId !== undefined) navigator.geolocation.clearWatch(watchId);
     };
-  }, [checkGeofences, enabled]);
+  }, [checkGeofences, enabled, isMobileGpsDevice]);
 
   return {
     coords,
     enteredCommunity,
     setEnteredCommunity,
+    isMobileGpsDevice,
     error,
   };
 }

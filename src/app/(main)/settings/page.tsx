@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Settings, Bell, Shield, Palette, Sparkles, Save, Loader2, AlertTriangle, RefreshCw } from "lucide-react";
+import { Settings, Bell, Shield, Palette, Sparkles, Save, Loader2, AlertTriangle, RefreshCw, Compass, Route, Trash2, Smartphone } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { saveAllUserSettingsAction } from "@/lib/actions/userSettingsActions";
+import { getCommuteListCommunitiesAction, unmuteCommunityGeofenceAction } from "@/lib/actions/geofenceActions";
 import { saveSubscriptionAction, deleteSubscriptionAction, sendPushNotificationAction } from "@/lib/actions/pushActions";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -123,12 +124,18 @@ export default function SettingsPage() {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBlocked, setPushBlocked] = useState(false);
 
+  const [commuteList, setCommuteList] = useState<Array<{ id: string; name: string }>>([]);
+  const [loadingCommuteList, setLoadingCommuteList] = useState(false);
+  const [removingCommuteId, setRemovingCommuteId] = useState<string | null>(null);
+  const [savingGeofenceToggle, setSavingGeofenceToggle] = useState(false);
+
   const [settings, setSettings] = useState({
     standardNotifications: true,
     weatherAlerts: true,
     roadworksAlerts: true,
     schoolClosures: true,
     dailyBriefing: true,
+    geofenceEnabled: true,
     emergencyNotifications: true,
     emergencyNotificationsSnoozedUntil: null as Date | null,
     publicProfile: true,
@@ -202,6 +209,7 @@ export default function SettingsPage() {
         roadworksAlerts: mailingLists.roadworksAlerts !== false,
         schoolClosures: mailingLists.schoolClosures !== false,
         dailyBriefing: mailingLists.dailyBriefing !== false,
+        geofenceEnabled: dbSettings.geofenceEnabled !== false,
         emergencyNotifications,
         emergencyNotificationsSnoozedUntil: snoozedUntil,
         theme: {
@@ -212,6 +220,74 @@ export default function SettingsPage() {
 
     setIsLoading(false);
   }, [user, userProfile, authLoading, profileLoading]);
+
+  // Load user's Commute List (ignored communities for GPS Travel Notices)
+  const mutedGeofencesKey = JSON.stringify((userProfile as any)?.mutedGeofences || []);
+  useEffect(() => {
+    if (!user?.uid) {
+      setCommuteList([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingCommuteList(true);
+    getCommuteListCommunitiesAction(user.uid)
+      .then((res) => {
+        if (!cancelled && res.success) {
+          setCommuteList(res.items);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCommuteList(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, mutedGeofencesKey]);
+
+  const handleToggleTravelNotices = async (checked: boolean) => {
+    if (!user?.uid) return;
+    setSettings((s) => ({ ...s, geofenceEnabled: checked }));
+    setSavingGeofenceToggle(true);
+    const res = await saveAllUserSettingsAction(user.uid, { 'settings.geofenceEnabled': checked });
+    setSavingGeofenceToggle(false);
+    if (res.success) {
+      toast({
+        title: checked ? 'Community Travel Notices Enabled' : 'Community Travel Notices Paused',
+        description: checked
+          ? 'Your GPS-enabled mobile device will notify you when you visit other registered communities.'
+          : 'You will no longer receive GPS travel notices when entering other communities.',
+      });
+    } else {
+      setSettings((s) => ({ ...s, geofenceEnabled: !checked }));
+      toast({ title: 'Error', description: res.error || 'Could not update setting.', variant: 'destructive' });
+    }
+  };
+
+  const handleRemoveFromCommuteList = async (communityId: string, communityName: string) => {
+    if (!user?.uid) return;
+    setRemovingCommuteId(communityId);
+    const res = await unmuteCommunityGeofenceAction({ userId: user.uid, communityId });
+    setRemovingCommuteId(null);
+    if (res.success) {
+      setCommuteList((prev) => prev.filter((item) => item.id !== communityId));
+      try {
+        const stored = localStorage.getItem('mutedGeofences');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            localStorage.setItem('mutedGeofences', JSON.stringify(parsed.filter((id) => id !== communityId)));
+          }
+        }
+        window.dispatchEvent(new Event('commute-list-updated'));
+      } catch {}
+      toast({
+        title: 'Removed from Commute List',
+        description: `You will now receive Community Travel Notices when visiting ${communityName}.`,
+      });
+    } else {
+      toast({ title: 'Error', description: res.error || 'Could not remove community.', variant: 'destructive' });
+    }
+  };
   
   const applyTheme = (theme: typeof settings.theme) => {
     const root = document.documentElement;
@@ -699,6 +775,90 @@ export default function SettingsPage() {
                    Save Notification Settings
                 </Button>
           </CardFooter>
+        </Card>
+
+        <Card className="border-t-4 border-t-teal-600">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Compass className="h-5 w-5 text-teal-600" />
+              Community Travel Notices &amp; Commute List
+            </CardTitle>
+            <CardDescription>
+              Get a friendly notice on your GPS-enabled mobile device when you enter another registered community. Desktop PCs and laptops are automatically excluded.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="flex items-center justify-between gap-4 p-4 rounded-xl border bg-teal-50/40 dark:bg-teal-950/20 border-teal-200/70 dark:border-teal-800/60">
+              <div className="space-y-1">
+                <Label htmlFor="travel-notices-toggle" className="font-semibold flex items-center gap-2">
+                  <Smartphone className="h-4 w-4 text-teal-600" />
+                  Enable Community Travel Notices (Mobile GPS Only)
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  When visiting or travelling through another registered community on a GPS-enabled phone or tablet, offer to switch to that community&apos;s hub.
+                </p>
+              </div>
+              <Switch
+                id="travel-notices-toggle"
+                checked={settings.geofenceEnabled}
+                onCheckedChange={handleToggleTravelNotices}
+                disabled={savingGeofenceToggle}
+              />
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold flex items-center gap-2">
+                    <Route className="h-4 w-4 text-amber-600" />
+                    Commute List (Ignored Communities)
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Communities on your Commute List won&apos;t send you travel notices until you remove them below.
+                  </p>
+                </div>
+              </div>
+
+              {loadingCommuteList ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground py-4">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading your Commute List...
+                </div>
+              ) : commuteList.length === 0 ? (
+                <div className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
+                  Your Commute List is currently empty. When you receive a Community Travel Notice while travelling, you can add that community here so it won&apos;t prompt you on your daily commute.
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {commuteList.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border bg-card px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Route className="h-4 w-4 text-amber-600 shrink-0" />
+                        <span className="text-sm font-semibold truncate">{item.name}</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={removingCommuteId === item.id}
+                        onClick={() => handleRemoveFromCommuteList(item.id, item.name)}
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive gap-1 shrink-0"
+                      >
+                        {removingCommuteId === item.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
         </Card>
         
         <Card>
