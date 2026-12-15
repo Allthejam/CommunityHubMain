@@ -741,61 +741,64 @@ export default function AppHeader() {
           </div>
         </div>
       )}
-      <div className="flex w-full items-center gap-4 px-4 sm:px-6 py-2">
+      <div className="flex w-full items-center gap-2 md:gap-3 px-4 sm:px-6 py-2">
         {isClient && <MobileNav menuItems={[...mainNavItems.filter(item => item.href !== '/chat' || canAccessChat(userProfile)), { href: '#', label: 'Discover', icon: MapIcon, subItems: discoverSubItems }, { href: '#', label: 'Engage', icon: UsersIcon, subItems: engageSubItems }] as any} />}
         
-        <Link href="/home" className="flex items-center gap-2 font-bold text-lg mr-2 shrink-0">
-            <Logo className="w-8 h-8" />
-            <div className="flex items-baseline gap-2">
-              <span className="text-primary hidden sm:inline-block leading-tight">Community Hub</span>
-              {isClient && <p className="text-xs font-mono text-muted-foreground hidden lg:inline-block">{currentTime}</p>}
-            </div>
-        </Link>
-
-        {/* Top Community Indicator: Visitor Badge when visiting, Name only (no visitor badge) when on home community */}
-        {isClient && (
-          <div className="flex items-center shrink-0 mr-2">
-            {isVisiting ? (
-              <div 
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-bold shadow-xs hover:bg-amber-500/25 transition-all cursor-pointer"
-                onClick={() => setIsCommunityDialogOpen(true)}
-                title={`You are currently visiting ${visitedCommunityName}. Click to change or return home.`}
-              >
-                <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 text-[10px] font-extrabold uppercase px-1.5 py-0 tracking-wider">
-                  Visitor
-                </Badge>
-                <Compass className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="font-bold truncate max-w-[110px] sm:max-w-[160px] md:max-w-[210px]">
-                  {visitedCommunityName}
-                </span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleReturnHome();
-                  }}
-                  className="ml-0.5 p-0.5 rounded-full hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 transition-colors"
-                  title="Return to your registered home community"
-                >
-                  <X className="h-3 w-3" />
-                </button>
+        {/* Brand + Community Name: stacked under logo on tablet (md–lg) to give nav menu more space */}
+        <div className="flex items-center gap-2 shrink-0 mr-1 md:flex-col md:items-start md:gap-0.5 xl:flex-row xl:items-center xl:gap-3">
+          <Link href="/home" className="flex items-center gap-2 font-bold text-lg shrink-0">
+              <Logo className="w-8 h-8 md:w-7 md:h-7 xl:w-8 xl:h-8" />
+              <div className="flex items-baseline gap-2">
+                <span className="text-primary hidden sm:inline-block leading-tight md:text-base xl:text-lg">Community Hub</span>
+                {isClient && <p className="text-xs font-mono text-muted-foreground hidden xl:inline-block">{currentTime}</p>}
               </div>
-            ) : (
-              homeCommunityId && (
+          </Link>
+
+          {/* Top Community Indicator: Visitor Badge when visiting, Name only (no visitor badge) when on home community */}
+          {isClient && (
+            <div className="flex items-center shrink-0 md:pl-9 xl:pl-0">
+              {isVisiting ? (
                 <div 
-                  className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/70 text-xs font-medium text-foreground transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 md:px-2 md:py-0.5 xl:px-2.5 xl:py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs md:text-[11px] xl:text-xs font-bold shadow-xs hover:bg-amber-500/25 transition-all cursor-pointer"
                   onClick={() => setIsCommunityDialogOpen(true)}
-                  title={`Your registered community: ${homeCommunityName}. Click to switch.`}
+                  title={`You are currently visiting ${visitedCommunityName}. Click to change or return home.`}
                 >
-                  <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-                  <span className="font-semibold truncate max-w-[120px] md:max-w-[180px]">
-                    {homeCommunityName}
+                  <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 text-[10px] font-extrabold uppercase px-1.5 py-0 tracking-wider">
+                    Visitor
+                  </Badge>
+                  <Compass className="h-3.5 w-3.5 md:h-3 md:w-3 xl:h-3.5 xl:w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="font-bold truncate max-w-[110px] sm:max-w-[160px] md:max-w-[155px] xl:max-w-[210px]">
+                    {visitedCommunityName}
                   </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleReturnHome();
+                    }}
+                    className="ml-0.5 p-0.5 rounded-full hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 transition-colors"
+                    title="Return to your registered home community"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
                 </div>
-              )
-            )}
-          </div>
-        )}
+              ) : (
+                homeCommunityId && (
+                  <div 
+                    className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 md:px-2 md:py-0.5 xl:px-2.5 xl:py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/70 text-xs md:text-[11px] xl:text-xs font-medium text-foreground transition-all cursor-pointer"
+                    onClick={() => setIsCommunityDialogOpen(true)}
+                    title={`Your registered community: ${homeCommunityName}. Click to switch.`}
+                  >
+                    <MapPin className="h-3.5 w-3.5 md:h-3 md:w-3 xl:h-3.5 xl:w-3.5 text-primary shrink-0" />
+                    <span className="font-semibold truncate max-w-[120px] md:max-w-[155px] xl:max-w-[180px]">
+                      {homeCommunityName}
+                    </span>
+                  </div>
+                )
+              )}
+            </div>
+          )}
+        </div>
         
         <div className="flex w-full items-center">
             <nav className="hidden w-full flex-1 md:flex">
