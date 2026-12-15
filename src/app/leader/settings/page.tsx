@@ -820,13 +820,20 @@ function PlatformSettingsContent() {
   const impersonatingPermissions = (userProfile as any)?.impersonating?.permissions || {};
   const communityRoleDataForLoggedInUser = communityId ? userProfile?.communityRoles?.[communityId] : null;
   const activeRoleForLoggedInUser = communityRoleDataForLoggedInUser?.role || userProfile?.role;
+  const isPlatformOwnerOrAdmin =
+    ['owner', 'admin', 'administrator'].includes(userProfile?.role) ||
+    ['owner', 'admin', 'administrator'].includes((userProfile as any)?.accountType);
+  const visitedSessionId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const userHomeHubId = (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId;
+  const isVisitingOtherCommunity = Boolean(visitedSessionId && userHomeHubId && visitedSessionId !== userHomeHubId);
+  const isProvisionalAdminBoundaryMode = isPlatformOwnerOrAdmin && isVisitingOtherCommunity;
   const loggedInUserIsPresident = activeRoleForLoggedInUser === 'president';
   const loggedInUserActivePermissions = { ...(userProfile?.permissions || {}), ...(communityRoleDataForLoggedInUser?.permissions || {}) };
   
-  const canSetPermissions = ['owner', 'admin'].includes(activeRoleForLoggedInUser) || loggedInUserActivePermissions.actionSetTeamPermissions;
+  const canSetPermissions = isPlatformOwnerOrAdmin || ['owner', 'admin'].includes(activeRoleForLoggedInUser) || loggedInUserActivePermissions.actionSetTeamPermissions;
 
-  const canSetPoliceLiaison = activeRoleForLoggedInUser === 'president' || loggedInUserActivePermissions.actionSetPoliceLiaison;
-  const canSetCommunityBoundary = activeRoleForLoggedInUser === 'president' || loggedInUserActivePermissions.actionSetCommunityBoundary;
+  const canSetPoliceLiaison = isPlatformOwnerOrAdmin || activeRoleForLoggedInUser === 'president' || loggedInUserActivePermissions.actionSetPoliceLiaison;
+  const canSetCommunityBoundary = isPlatformOwnerOrAdmin || activeRoleForLoggedInUser === 'president' || loggedInUserActivePermissions.actionSetCommunityBoundary;
 
 
   const isPrivateCommunity = communityData?.visibility === 'private';
@@ -859,6 +866,17 @@ function PlatformSettingsContent() {
             Configure your community settings, options, and team permissions.
           </p>
         </div>
+
+        {isProvisionalAdminBoundaryMode && (
+          <Alert className="border-amber-400/80 bg-amber-50/80 dark:bg-amber-950/35 text-amber-950 dark:text-amber-100">
+            <Crown className="h-4 w-4 text-amber-600" />
+            <AlertTitle className="font-bold">Admin Visiting Mode — {communityName}</AlertTitle>
+            <AlertDescription className="text-xs leading-relaxed">
+              You are managing the back office for a community you are visiting. Any boundary map you save here will be marked as{' '}
+              <strong>Provisionally Set Up by Admin</strong> so that when a local Community Leader takes control, they can approve it with one click or refine it.
+            </AlertDescription>
+          </Alert>
+        )}
         
         <Card>
             <CardHeader>
@@ -1318,7 +1336,14 @@ function PlatformSettingsContent() {
       <fieldset disabled={!canSetCommunityBoundary}>
         <Card className={cn(!canSetCommunityBoundary && "opacity-60")}>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><MapPinned className="h-5 w-5" />Community Boundary</CardTitle>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2"><MapPinned className="h-5 w-5" />Community Boundary</CardTitle>
+                  {(communityDocData as any)?.boundaryStatus === 'provisional_admin' && (
+                    <Badge className="bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-400/50 text-[11px] font-bold">
+                      Provisionally Set Up by Admin
+                    </Badge>
+                  )}
+                </div>
                 <CardDescription>Define the geographical area your community hub covers. This affects local discovery and targeted announcements.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1366,7 +1391,11 @@ function PlatformSettingsContent() {
                     </p>
                   )}
                 </div>
-                <CommunityBoundaryMap disabled={!canSetCommunityBoundary} />
+                <CommunityBoundaryMap
+                  disabled={!canSetCommunityBoundary}
+                  communityId={communityId}
+                  isProvisionalAdminSetup={isProvisionalAdminBoundaryMode}
+                />
             </CardContent>
         </Card>
       </fieldset>

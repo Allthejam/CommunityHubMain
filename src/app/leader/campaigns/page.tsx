@@ -327,10 +327,11 @@ export default function LeaderCampaignsPage() {
   const [statusFilter, setStatusFilter] = React.useState<CampaignStatus | 'all'>('all');
   const [deleteTargetId, setDeleteTargetId] = React.useState<string | null>(null);
 
-  // Read user's communityId
+  // Read active communityId (prioritize visited community for Owner/Admin)
   const userDocRef = useMemoFirebase(() => ((user && db) ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile } = useDoc(userDocRef);
-  const communityId: string | null = userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || (userProfile as any)?.communityId || null;
+  const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const communityId: string | null = visitedId || (userProfile as any)?.impersonating?.communityId || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || (userProfile as any)?.communityId || null;
 
   // Subscribe to petitions (without restrictive orderBy to safely load all existing docs)
   const campaignsQuery = useMemoFirebase(

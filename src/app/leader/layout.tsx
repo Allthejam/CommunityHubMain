@@ -7,8 +7,10 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import LeaderHeader from '@/components/layout/leader-header';
 import Footer from '@/components/layout/footer';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Compass, ArrowLeft } from 'lucide-react';
 import { BackToTopButton } from '@/components/ui/back-to-top-button';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { revertExpiredOrCancelledLeaderAction } from '@/lib/actions/leaderActions';
 import { useToast } from '@/hooks/use-toast';
 
@@ -26,6 +28,52 @@ export default function LeaderLayout({
 
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
+
+  const [visitedCommunityId, setVisitedCommunityId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    const syncVisited = () => {
+      if (typeof window !== 'undefined') {
+        setVisitedCommunityId(sessionStorage.getItem('visitedCommunityId'));
+      }
+    };
+    syncVisited();
+    window.addEventListener('community-change', syncVisited);
+    window.addEventListener('storage', syncVisited);
+    return () => {
+      window.removeEventListener('community-change', syncVisited);
+      window.removeEventListener('storage', syncVisited);
+    };
+  }, [pathname]);
+
+  const homeCommunityId =
+    (userProfile as any)?.primaryHomeCommunityId ||
+    (userProfile as any)?.homeCommunityId ||
+    userProfile?.communityId ||
+    null;
+  const isVisitingAnotherCommunity = Boolean(
+    visitedCommunityId && homeCommunityId && visitedCommunityId !== homeCommunityId
+  );
+
+  const visitedCommunityRef = useMemoFirebase(
+    () => (isVisitingAnotherCommunity && visitedCommunityId && db ? doc(db, 'communities', visitedCommunityId) : null),
+    [isVisitingAnotherCommunity, visitedCommunityId, db]
+  );
+  const { data: visitedCommunityDoc } = useDoc(visitedCommunityRef);
+  const visitedCommunityName =
+    (visitedCommunityDoc as any)?.name ||
+    (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null) ||
+    'Visited Community';
+
+  const handleReturnToHomeHub = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('visitedCommunityId');
+      sessionStorage.removeItem('visitedCommunityName');
+      window.dispatchEvent(new Event('community-change'));
+    }
+    setVisitedCommunityId(null);
+    router.refresh();
+    window.location.reload();
+  };
 
   const hasAccess = (permissions: any, activeRole: string, permissionKey: string) => {
     if (
@@ -170,6 +218,31 @@ export default function LeaderLayout({
   return (
     <div className="flex min-h-screen w-full flex-col">
       <LeaderHeader />
+      {isVisitingAnotherCommunity && (
+        <div className="w-full bg-gradient-to-r from-amber-500 via-amber-500 to-orange-500 text-slate-950 border-b border-amber-600/40 px-4 py-2 shadow-xs">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 font-semibold">
+              <Compass className="h-4 w-4 shrink-0" />
+              <Badge className="bg-slate-950 text-amber-300 hover:bg-slate-950 text-[10px] font-bold uppercase tracking-wider">
+                Visiting Back Office
+              </Badge>
+              <span>
+                You are visiting <strong>{visitedCommunityName}</strong> — all back office tools on this page apply to this community.
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={handleReturnToHomeHub}
+              className="h-7 text-xs font-bold bg-slate-950 text-white hover:bg-slate-800 gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Return to Home Hub
+            </Button>
+          </div>
+        </div>
+      )}
       <main className="flex-1 bg-background p-4 sm:p-6 lg:p-8">{children}</main>
       <BackToTopButton />
     </div>

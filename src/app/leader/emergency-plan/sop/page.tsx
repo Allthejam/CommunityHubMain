@@ -101,7 +101,8 @@ function IncidentSopPageContent() {
   }, [db, user]);
   const { data: userProfile } = useDoc(userDocRef);
 
-  const activeCommunityId = (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryCommunityId || (userProfile as any)?.communityId || '9ayHMyZf4SRw2gof1AM9';
+  const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const activeCommunityId = visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryCommunityId || (userProfile as any)?.communityId || '9ayHMyZf4SRw2gof1AM9';
 
   const communityDocRef = useMemoFirebase(() => {
     if (!db || !activeCommunityId) return null;

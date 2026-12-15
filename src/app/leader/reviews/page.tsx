@@ -122,11 +122,13 @@ export default function LeaderReviewsPage() {
     const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
 
     const isDemo = typeof window !== 'undefined' && window.location.pathname.startsWith('/demo');
+    const visitedSessionId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const visitedSessionName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
     const communityId = isDemo
         ? '9ayHMyZf4SRw2gof1AM9'
-        : ((userProfile as any)?.impersonating?.communityId || userProfile?.communityId || (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || null);
+        : (visitedSessionId || (userProfile as any)?.impersonating?.communityId || userProfile?.communityId || null);
     const communityName =
-        (userProfile as any)?.impersonating?.communityName || userProfile?.communityName || (isDemo ? 'Oakridge Demo Community' : '');
+        (visitedSessionId ? visitedSessionName : null) || (userProfile as any)?.impersonating?.communityName || userProfile?.communityName || (isDemo ? 'Oakridge Demo Community' : '');
 
     const fetchEntries = useCallback(async () => {
         if (!communityId || !db) return;

@@ -6,11 +6,11 @@ import * as React from 'react';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { doc, getDoc, collection, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { runSaveCommunityBoundary, runCheckBoundaryOverlap, runGetAllBoundaries, runCreateDisputeFromOverlap } from '@/lib/actions/communityActions';
+import { runSaveCommunityBoundary, runApproveProvisionalBoundary, runCheckBoundaryOverlap, runGetAllBoundaries, runCreateDisputeFromOverlap } from '@/lib/actions/communityActions';
 import { cn } from "@/lib/utils";
 import Link from 'next/link';
 
-import { Loader2, Search, AlertTriangle, Flag, Info, Check, Sparkles, Lock, Unlock, Maximize2, Minimize2, Expand, Shrink } from 'lucide-react';
+import { Loader2, Search, AlertTriangle, Flag, Info, Check, Sparkles, Lock, Unlock, Maximize2, Minimize2, Expand, Shrink, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from './ui/input';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -33,6 +33,8 @@ interface CommunityBoundaryMapProps {
     initialIsLocked?: boolean;
     onLockChange?: (isLocked: boolean, boundaryGeoJson?: string | null) => void;
     showPresets?: boolean;
+    communityId?: string;
+    isProvisionalAdminSetup?: boolean;
 }
 
 const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({ 
@@ -42,7 +44,9 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
     initialBoundaryData = null,
     initialIsLocked = false,
     onLockChange,
-    showPresets = false
+    showPresets = false,
+    communityId: propCommunityId,
+    isProvisionalAdminSetup = false
 }) => {
     const mapContainerRef = React.useRef<HTMLDivElement>(null);
     const mapInstanceRef = React.useRef<Map | null>(null);
@@ -64,6 +68,7 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
     const [isLocked, setIsLocked] = React.useState<boolean>(initialIsLocked);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
     const [isTallMode, setIsTallMode] = React.useState(false);
+    const [isApprovingProvisional, setIsApprovingProvisional] = React.useState(false);
 
     // Sync initial props if loaded asynchronously from Firestore
     React.useEffect(() => {
@@ -104,7 +109,8 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
     const { toast } = useToast();
     const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
     const { data: userProfile } = useDoc(userProfileRef);
-    const communityId = (userProfile as any)?.impersonating?.communityId || userProfile?.communityId;
+    const visitedSessionCommunityId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const communityId = propCommunityId || visitedSessionCommunityId || (userProfile as any)?.impersonating?.communityId || userProfile?.communityId;
     
     const communityRef = useMemoFirebase(() => (communityId ? doc(db, 'communities', communityId) : null), [communityId, db]);
     const { data: communityData } = useDoc(communityRef);
@@ -125,18 +131,26 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
         }
     }), []);
 
-    // Fetch initial boundary data
+    // Fetch initial boundary data whenever target communityId changes
     React.useEffect(() => {
         if (!communityId || !db) return;
+        let cancelled = false;
         const fetchBoundary = async () => {
-            const communityRef = doc(db, 'communities', communityId);
-            const docSnap = await getDoc(communityRef);
+            const cRef = doc(db, 'communities', communityId);
+            const docSnap = await getDoc(cRef);
+            if (cancelled) return;
             if (docSnap.exists() && docSnap.data().boundary) {
                 setBoundaryData(docSnap.data().boundary);
+            } else if (!initialBoundaryData) {
+                setBoundaryData(null);
             }
+            setIsBoundaryModified(false);
+            setOverlapResult(null);
+            setAcknowledgeOverlap(false);
         };
         fetchBoundary();
-    }, [communityId, db]);
+        return () => { cancelled = true; };
+    }, [communityId, db, initialBoundaryData]);
     
     // Main map initialization effect
     React.useEffect(() => {
@@ -442,10 +456,14 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
             const params: {
                 communityId: string;
                 geoJsonString: string | null;
+                provisional?: boolean;
+                savedByName?: string;
                 overlapInfo?: any;
             } = {
                 communityId,
                 geoJsonString: boundaryData,
+                provisional: isProvisionalAdminSetup,
+                savedByName: (userProfile as any)?.name || user?.displayName || (isProvisionalAdminSetup ? 'Platform Admin' : 'Community Leader'),
             };
             
             if (acknowledgeOverlap && overlapResult && overlapResult.overlaps) {
@@ -459,7 +477,12 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
             const result = await runSaveCommunityBoundary(params);
             
             if (result.success) {
-                toast({ title: 'Boundary Saved!', description: 'The community boundary has been successfully updated.' });
+                toast({
+                    title: isProvisionalAdminSetup ? 'Provisional Boundary Saved!' : 'Boundary Saved!',
+                    description: isProvisionalAdminSetup
+                        ? `Provisionally set up by Admin for ${communityData?.name || 'this community'}. A local leader can approve or refine it once appointed.`
+                        : 'The community boundary has been successfully updated.',
+                });
                 setIsBoundaryModified(false);
                 setAcknowledgeOverlap(false);
                 setOverlapResult(null);
@@ -472,6 +495,29 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
             setIsSaving(false);
         }
       };
+
+    const handleApproveProvisionalBoundary = async () => {
+        if (!communityId) return;
+        setIsApprovingProvisional(true);
+        try {
+            const result = await runApproveProvisionalBoundary({
+                communityId,
+                approvedByName: (userProfile as any)?.name || user?.displayName || 'Community Leader',
+            });
+            if (result.success) {
+                toast({
+                    title: 'Provisional Boundary Approved!',
+                    description: `You have officially approved the boundary map for ${communityData?.name || 'this community'}.`,
+                });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: e.message || 'Could not approve provisional boundary.' });
+        } finally {
+            setIsApprovingProvisional(false);
+        }
+    };
     
     const handleOverlapCheck = async () => {
         if (!boundaryData || !communityId) return;
@@ -580,6 +626,36 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
             isFullscreen && "fixed inset-0 z-[9999] bg-slate-950/95 backdrop-blur-md p-4 sm:p-6 overflow-y-auto flex flex-col justify-between text-white"
         )}>
             <div className="space-y-2 shrink-0">
+                {(communityData as any)?.boundaryStatus === 'provisional_admin' && boundaryData && (
+                    <div className="rounded-xl border-2 border-amber-400/80 bg-amber-50/80 dark:bg-amber-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div className="flex items-start gap-2.5 max-w-2xl">
+                            <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                            <div className="space-y-0.5">
+                                <p className="font-bold text-amber-950 dark:text-amber-100">
+                                    Provisionally Set Up by Admin
+                                </p>
+                                <p className="text-amber-900/85 dark:text-amber-200/85 leading-relaxed">
+                                    {isProvisionalAdminSetup
+                                        ? `This boundary for ${communityData?.name || 'this community'} is marked as provisionally set up by Admin. Once a local leader takes control, they can approve it as-is or edit it.`
+                                        : `This boundary map was provisionally set up by Platform Admin to help get ${communityData?.name || 'your community'} started. You can approve it as-is or adjust the points below and save your changes.`}
+                                </p>
+                            </div>
+                        </div>
+                        {!isProvisionalAdminSetup && !disabled && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={handleApproveProvisionalBoundary}
+                                disabled={isApprovingProvisional}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5 shrink-0"
+                            >
+                                {isApprovingProvisional ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                                Approve Provisional Boundary
+                            </Button>
+                        )}
+                    </div>
+                )}
+
                 {isFullscreen && (
                     <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                         <div>
@@ -808,7 +884,7 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
                     </Button>
                     <Button onClick={handleSaveBoundary} disabled={!canSave || isSaving || disabled}>
                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Save Boundary
+                        {isProvisionalAdminSetup ? 'Save Provisional Boundary (Admin)' : 'Save Boundary'}
                     </Button>
                 </div>
             </div>

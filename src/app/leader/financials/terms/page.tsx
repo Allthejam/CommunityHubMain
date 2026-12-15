@@ -158,7 +158,8 @@ export default function FinancialsPage() {
   const [businessSubscriptionRevenue, setBusinessSubscriptionRevenue] = React.useState(0);
   const [enterpriseSubscriptionRevenue, setEnterpriseSubscriptionRevenue] = React.useState(0);
 
-  const communityId = userProfile?.communityId;
+  const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const communityId = visitedId || (userProfile as any)?.impersonating?.communityId || userProfile?.communityId;
   const [eligibility, setEligibility] = React.useState({
     isProfileComplete: false,
     termsAccepted: false,

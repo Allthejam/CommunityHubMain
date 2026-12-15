@@ -76,7 +76,8 @@ export default function LeaderEventTillPage() {
   const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
 
   const impersonating = (userProfile as any)?.impersonating;
-  const communityId = impersonating?.communityId || userProfile?.communityId || '';
+  const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const communityId = visitedId || impersonating?.communityId || userProfile?.communityId || '';
   const communityRoleData = communityId ? userProfile?.communityRoles?.[communityId] : null;
   const permissions =
     impersonating?.communityId === communityId

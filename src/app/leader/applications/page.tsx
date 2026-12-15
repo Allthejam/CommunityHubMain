@@ -142,25 +142,30 @@ export default function LeaderApplicationsPage() {
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile } = useDoc(userProfileRef);
   
-  const communityRef = useMemoFirebase(() => (userProfile?.communityId ? doc(db, 'communities', userProfile.communityId) : null), [userProfile?.communityId, db]);
+  const activeCommunityId =
+    (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+    (userProfile as any)?.impersonating?.communityId ||
+    userProfile?.communityId;
+
+  const communityRef = useMemoFirebase(() => (activeCommunityId ? doc(db, 'communities', activeCommunityId) : null), [activeCommunityId, db]);
   const { data: communityData } = useDoc(communityRef);
   const currentCourierId = communityData?.courierId;
 
   const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'owner';
 
   React.useEffect(() => {
-    if (!userProfile?.communityId || !db) {
+    if (!activeCommunityId || !db) {
       setLoading(false);
       return;
     }
 
     const liaisonQuery = query(
       collection(db, 'liaison_applications'),
-      where('communityId', '==', userProfile.communityId)
+      where('communityId', '==', activeCommunityId)
     );
     
     const courierQuery = query(
-      collection(db, `communities/${userProfile.communityId}/courier_applications`)
+      collection(db, `communities/${activeCommunityId}/courier_applications`)
     );
 
     const unsubLiaison = onSnapshot(liaisonQuery, (snapshot) => {
@@ -186,7 +191,7 @@ export default function LeaderApplicationsPage() {
         unsubLiaison();
         unsubCourier();
     };
-  }, [userProfile?.communityId, db, toast]);
+  }, [activeCommunityId, db, toast]);
 
   const handleUpdateLiaisonStatus = async (applicationId: string, status: 'Declined' | 'Approved') => {
     const app = liaisonApplications.find(a => a.id === applicationId);
@@ -205,10 +210,10 @@ export default function LeaderApplicationsPage() {
   };
   
   const handleUpdateCourierStatus = async (applicationId: string, status: 'Approved' | 'Declined' | 'Pending Review') => {
-    if (!userProfile?.communityId || !userProfile.name) return;
+    if (!activeCommunityId || !userProfile?.name) return;
     const result = await updateCourierApplicationStatusAction({
       applicationId,
-      communityId: userProfile.communityId,
+      communityId: activeCommunityId,
       status,
       actorName: userProfile.name,
     });
@@ -221,13 +226,13 @@ export default function LeaderApplicationsPage() {
   };
   
   const handleUnappointCourier = async () => {
-    if (!currentCourierId || !userProfile?.communityId) {
+    if (!currentCourierId || !activeCommunityId) {
         toast({ title: "Error", description: "No active courier to unappoint.", variant: "destructive" });
         return;
     }
     const result = await unappointCommunityCourierAction({
         userId: currentCourierId,
-        communityId: userProfile.communityId,
+        communityId: activeCommunityId,
     });
     if (result.success) {
         toast({ title: 'Courier Unappointed' });

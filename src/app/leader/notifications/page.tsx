@@ -204,6 +204,19 @@ export default function NotificationsPage() {
     const { toast } = useToast();
     const db = useFirestore();
 
+    const userProfileRef = useMemoFirebase(() => (user && db ? doc(db, 'users', user.uid) : null), [user, db]);
+    const { data: userProfile } = useDoc(userProfileRef);
+
+    const visitedCommunityId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const homeCommunityId =
+        (userProfile as any)?.primaryHomeCommunityId ||
+        (userProfile as any)?.homeCommunityId ||
+        (userProfile as any)?.communityId ||
+        null;
+    const isVisitingAnotherCommunity = Boolean(
+        visitedCommunityId && homeCommunityId && visitedCommunityId !== homeCommunityId
+    );
+
     React.useEffect(() => {
         if (isUserLoading) return;
         if (!user || !db) {
@@ -212,10 +225,16 @@ export default function NotificationsPage() {
         }
 
         setLoading(true);
-        const q = query(
-            collection(db, "notifications"),
-            where("recipientId", "==", user.uid)
-        );
+        // When visiting another community's back office, scope strictly to that community's notifications
+        const q = isVisitingAnotherCommunity && visitedCommunityId
+            ? query(
+                collection(db, "notifications"),
+                where("communityId", "==", visitedCommunityId)
+            )
+            : query(
+                collection(db, "notifications"),
+                where("recipientId", "==", user.uid)
+            );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const rawData = snapshot.docs.map(doc => ({
@@ -252,7 +271,7 @@ export default function NotificationsPage() {
         });
 
         return () => unsubscribe();
-    }, [user, isUserLoading, db, toast]);
+    }, [user, isUserLoading, db, toast, isVisitingAnotherCommunity, visitedCommunityId]);
 
     const handleUpdateStatus = async (id: string, status: 'read' | 'archived') => {
         if (db) {

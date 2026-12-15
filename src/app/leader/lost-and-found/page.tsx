@@ -316,14 +316,19 @@ export default function LeaderLostAndFoundPage() {
   );
   const { data: userProfile } = useDoc(userProfileRef);
 
+  const activeCommunityId =
+    (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+    (userProfile as any)?.impersonating?.communityId ||
+    userProfile?.communityId;
+
   React.useEffect(() => {
-    if (!userProfile?.communityId || !db) {
+    if (!activeCommunityId || !db) {
       setLoading(false);
       return;
     }
     const q = query(
       collection(db, 'lostAndFound'),
-      where('communityId', '==', userProfile.communityId)
+      where('communityId', '==', activeCommunityId)
     );
     const unsub = onSnapshot(q, (snapshot) => {
       const itemsData = snapshot.docs.map(
@@ -333,13 +338,13 @@ export default function LeaderLostAndFoundPage() {
       setLoading(false);
     });
     return () => unsub();
-  }, [userProfile?.communityId, db]);
+  }, [activeCommunityId, db]);
 
   const handleUpdateStatus = async (id: string, status: ItemStatus) => {
     const result = await updateLostAndFoundStatusAction({
       itemId: id,
       status,
-      communityId: userProfile?.communityId || '',
+      communityId: activeCommunityId || '',
     });
     if (result.success) {
       toast({ title: 'Status Updated', description: `Item is now marked as ${status}.` });
@@ -353,7 +358,7 @@ export default function LeaderLostAndFoundPage() {
   };
 
   const handleDelete = async (id: string) => {
-    const result = await deleteLostAndFoundItemAction({ itemId: id, communityId: userProfile?.communityId });
+    const result = await deleteLostAndFoundItemAction({ itemId: id, communityId: activeCommunityId });
     if (result.success) {
       toast({ title: 'Item Deleted', description: 'Item has been permanently removed.' });
     } else {

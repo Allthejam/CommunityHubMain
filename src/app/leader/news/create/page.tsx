@@ -72,7 +72,8 @@ export default function CreateNewsStoryPage() {
     const videoRef = React.useRef<HTMLVideoElement>(null);
     const canvasRef = React.useRef<HTMLCanvasElement>(null);
     
-    const communityId = userProfile?.communityId;
+    const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const communityId = visitedId || (userProfile as any)?.impersonating?.communityId || userProfile?.communityId;
 
     React.useEffect(() => {
         if (!communityId || !db) return;

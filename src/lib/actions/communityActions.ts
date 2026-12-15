@@ -308,19 +308,41 @@ export async function runRemovePoliceLiaison(params: {
 export async function runSaveCommunityBoundary(params: { 
     communityId: string; 
     geoJsonString: string | null;
+    provisional?: boolean;
+    savedByName?: string;
     overlapInfo?: {
         overlappingCommunityId: string;
         overlappingCommunityName: string;
         currentCommunityName: string;
     }
 }): Promise<ActionResponse> {
-    const { communityId, geoJsonString, overlapInfo } = params;
+    const { communityId, geoJsonString, provisional, savedByName, overlapInfo } = params;
     try {
         const { firestore } = initializeAdminApp();
         const batch = firestore.batch();
 
         const communityRef = firestore.collection('communities').doc(communityId);
-        batch.update(communityRef, { boundary: geoJsonString || FieldValue.delete() });
+        const boundaryUpdate: Record<string, any> = {
+            boundary: geoJsonString || FieldValue.delete(),
+        };
+
+        if (!geoJsonString) {
+            boundaryUpdate.boundaryStatus = FieldValue.delete();
+            boundaryUpdate.boundaryProvisionalBy = FieldValue.delete();
+            boundaryUpdate.boundaryProvisionalAt = FieldValue.delete();
+        } else if (provisional) {
+            boundaryUpdate.boundaryStatus = 'provisional_admin';
+            boundaryUpdate.boundaryProvisionalBy = savedByName || 'Platform Admin';
+            boundaryUpdate.boundaryProvisionalAt = Timestamp.now();
+        } else {
+            boundaryUpdate.boundaryStatus = 'approved';
+            boundaryUpdate.boundaryApprovedBy = savedByName || 'Community Leader';
+            boundaryUpdate.boundaryApprovedAt = Timestamp.now();
+            boundaryUpdate.boundaryProvisionalBy = FieldValue.delete();
+            boundaryUpdate.boundaryProvisionalAt = FieldValue.delete();
+        }
+
+        batch.update(communityRef, boundaryUpdate);
 
         if (overlapInfo) {
             const usersRef = firestore.collection('users');
@@ -364,6 +386,30 @@ export async function runSaveCommunityBoundary(params: {
         return { success: true };
     } catch (error: any) {
         console.error("Error in runSaveCommunityBoundary:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function runApproveProvisionalBoundary(params: {
+    communityId: string;
+    approvedByName?: string;
+}): Promise<ActionResponse> {
+    const { communityId, approvedByName } = params;
+    if (!communityId) {
+        return { success: false, error: 'Community ID is required.' };
+    }
+    try {
+        const { firestore } = initializeAdminApp();
+        await firestore.collection('communities').doc(communityId).update({
+            boundaryStatus: 'approved',
+            boundaryApprovedBy: approvedByName || 'Community Leader',
+            boundaryApprovedAt: Timestamp.now(),
+            boundaryProvisionalBy: FieldValue.delete(),
+            boundaryProvisionalAt: FieldValue.delete(),
+        });
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error in runApproveProvisionalBoundary:", error);
         return { success: false, error: error.message };
     }
 }

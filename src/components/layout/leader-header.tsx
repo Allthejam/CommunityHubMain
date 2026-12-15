@@ -182,7 +182,14 @@ export default function LeaderHeader() {
       setLoadingNotifications(false);
       return;
     }
-    const q = query(collection(firestore, "notifications"), where("recipientId", "==", user.uid));
+    const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const homeId = (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || (userProfile as any)?.communityId || null;
+    const isVisitingOther = Boolean(visitedId && homeId && visitedId !== homeId);
+
+    const q = isVisitingOther && visitedId
+      ? query(collection(firestore, "notifications"), where("communityId", "==", visitedId))
+      : query(collection(firestore, "notifications"), where("recipientId", "==", user.uid));
+
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const rawData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
       const filtered = rawData.filter(n => {
@@ -200,7 +207,7 @@ export default function LeaderHeader() {
       setLoadingNotifications(false);
     });
     return () => unsubscribe();
-  }, [user, firestore]);
+  }, [user, firestore, userProfile]);
 
   const dashboards = useMemo(() => {
     const availableDashboards: { href?: string; onClick?: () => void; label: string; icon: React.ElementType }[] = [];
