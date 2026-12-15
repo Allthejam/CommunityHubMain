@@ -73,6 +73,82 @@ function formatDateSafe(dateStr?: string) {
   return format(d, 'dd MMM yyyy');
 }
 
+function getHolidayCountdown(
+  startDate?: string,
+  endDate?: string
+): { label: string; tone: 'active' | 'soon' | 'upcoming' } | null {
+  if (!startDate) return null;
+  const startKey = startDate.slice(0, 10);
+  const endKey = (endDate || startDate).slice(0, 10);
+  const now = new Date();
+  const todayKey = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/London',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+
+  const toUtcDayMs = (isoDate: string) => {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    if (!y || !m || !d) return NaN;
+    return Date.UTC(y, m - 1, d);
+  };
+
+  const todayMs = toUtcDayMs(todayKey);
+  const startMs = toUtcDayMs(startKey);
+  const endMs = toUtcDayMs(endKey);
+  if (Number.isNaN(todayMs) || Number.isNaN(startMs) || Number.isNaN(endMs)) return null;
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  if (todayMs >= startMs && todayMs <= endMs) {
+    if (startMs === endMs) {
+      return { label: 'Today', tone: 'active' };
+    }
+    const daysLeft = Math.round((endMs - todayMs) / DAY_MS);
+    if (daysLeft <= 0) {
+      return { label: 'Last day today', tone: 'active' };
+    }
+    return {
+      label: `Ends in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`,
+      tone: 'active',
+    };
+  }
+
+  if (todayMs < startMs) {
+    const daysUntil = Math.round((startMs - todayMs) / DAY_MS);
+    if (daysUntil === 1) {
+      return { label: 'Starts tomorrow', tone: 'soon' };
+    }
+    if (daysUntil <= 14) {
+      return { label: `Starts in ${daysUntil} days`, tone: 'soon' };
+    }
+    return { label: `In ${daysUntil} days`, tone: 'upcoming' };
+  }
+
+  return null;
+}
+
+function CountdownPill({ startDate, endDate }: { startDate?: string; endDate?: string }) {
+  const info = getHolidayCountdown(startDate, endDate);
+  if (!info) return null;
+  const cls =
+    info.tone === 'active'
+      ? 'bg-emerald-600 text-white border-emerald-700/40'
+      : info.tone === 'soon'
+        ? 'bg-amber-500 text-slate-950 border-amber-600/40'
+        : 'bg-sky-500/15 text-sky-800 dark:text-sky-200 border-sky-400/40';
+  return (
+    <Badge
+      variant="outline"
+      className={`${cls} text-[10px] px-1.5 py-0 font-bold leading-4 shrink-0`}
+    >
+      {info.tone === 'active' ? '🎉 ' : '⏳ '}
+      {info.label}
+    </Badge>
+  );
+}
+
 export function SchoolClosuresCard({
   communityId,
   hasBoundary = true,
@@ -485,6 +561,7 @@ export function SchoolClosuresCard({
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="font-bold text-foreground">{entry.holiday.title}</p>
+                        <CountdownPill startDate={entry.holiday.startDate} endDate={entry.holiday.endDate} />
                         {inModal && (
                           <Badge className="bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-400/50 text-[10px] px-1.5 py-0 font-bold">
                             🏫 School Holiday
@@ -543,6 +620,7 @@ export function SchoolClosuresCard({
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="font-bold text-foreground">{entry.bankHoliday.title}</p>
+                        <CountdownPill startDate={entry.bankHoliday.date} />
                         {inModal && (
                           <Badge className="bg-indigo-500/20 text-indigo-900 dark:text-indigo-200 border border-indigo-400/50 text-[10px] px-1.5 py-0 font-bold">
                             ✨ Public Holiday
