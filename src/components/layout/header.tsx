@@ -722,13 +722,26 @@ export default function AppHeader() {
   return (
     <header className={cn("sticky top-0 z-30 flex h-auto min-h-16 flex-col justify-center border-b bg-card")}>
        {isClient && isVisiting && (
-        <div className="bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 p-2 text-sm flex items-center justify-center gap-4">
-          <p>You are currently visiting the <strong>{visitedCommunityName}</strong> hub.</p>
-          <div className="flex gap-2">
+        <div className="bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 px-3 py-1.5 sm:p-2 text-xs sm:text-sm flex items-center justify-between sm:justify-center gap-2 sm:gap-4 w-full overflow-hidden">
+          <p className="truncate min-w-0 flex-1 sm:flex-initial">
+            <span className="hidden sm:inline">You are currently visiting the </span>
+            <span className="sm:hidden">Visiting </span>
+            <strong>{visitedCommunityName}</strong>
+            <span className="hidden sm:inline"> hub.</span>
+          </p>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {isVisiting && visitedCommunityData?.leaderCount === 0 ? (
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground"><Crown className="mr-2 h-4 w-4" />Become the Leader</Button>
+                  <Button
+                    size="sm"
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground px-2.5 sm:px-3 h-8"
+                    title="Become the Leader"
+                    aria-label="Become the Leader"
+                  >
+                    <Crown className="h-4 w-4 sm:mr-2 shrink-0" />
+                    <span className="hidden sm:inline">Become the Leader</span>
+                  </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader><DialogTitle>Confirm Leadership of {visitedCommunityData?.name}</DialogTitle></DialogHeader>
@@ -737,7 +750,18 @@ export default function AppHeader() {
                 </DialogContent>
               </Dialog>
             ) : null}
-            <Button size="sm" variant="outline" className="border-amber-300 dark:border-amber-700 bg-amber-200 dark:bg-amber-800/50 hover:bg-amber-300 dark:hover:bg-amber-800" onClick={handleReturnHome} disabled={isSwitching}>{isSwitching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HomeIcon className="mr-2 h-4 w-4" />}Return to Home</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-amber-300 dark:border-amber-700 bg-amber-200 dark:bg-amber-800/50 hover:bg-amber-300 dark:hover:bg-amber-800 px-2.5 sm:px-3 h-8"
+              onClick={handleReturnHome}
+              disabled={isSwitching}
+              title="Return to Home"
+              aria-label="Return to Home"
+            >
+              {isSwitching ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin shrink-0" /> : <HomeIcon className="h-4 w-4 sm:mr-2 shrink-0" />}
+              <span className="hidden sm:inline">Return to Home</span>
+            </Button>
           </div>
         </div>
       )}
