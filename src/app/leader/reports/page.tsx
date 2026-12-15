@@ -137,7 +137,12 @@ export default function LeaderReportsPage() {
   
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
     const demoPrefix = isDemo ? '/demo' : '';
-    const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+    const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const visitedName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
+    const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+    const communityDocRef = useMemoFirebase(() => (communityId && db ? doc(db, 'communities', communityId) : null), [communityId, db]);
+    const { data: communityDocData } = useDoc(communityDocRef);
+    const activeCommunityName = (communityDocData as any)?.name || (visitedId ? visitedName : null) || (userProfile as any)?.impersonating?.communityName || userProfile?.communityName || 'your community';
 
   // Use a simpler query and filter/sort client side to avoid potential index/permission sync issues
   const [reports, setReports] = React.useState<Report[]>([]);
@@ -281,7 +286,7 @@ export default function LeaderReportsPage() {
             Reports Management
           </h1>
           <p className="text-muted-foreground">
-            Review and manage reports submitted by community members for {userProfile?.communityName || 'your community'}.
+            Review and manage reports submitted by community members for {activeCommunityName}.
           </p>
         </div>
 
@@ -515,7 +520,7 @@ export default function LeaderReportsPage() {
                                 try {
                                     await printReportAsPdf({
                                         ...viewingReport,
-                                        communityName: userProfile?.communityName || 'Community Network'
+                                        communityName: activeCommunityName || 'Community Network'
                                     });
                                 } finally {
                                     setIsExportingPdf(false);

@@ -72,6 +72,7 @@ export default function LeaderTravelManagementPage() {
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
   const demoPrefix = isDemo ? '/demo' : '';
   const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const visitedName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
   const communityId = isDemo 
     ? '9ayHMyZf4SRw2gof1AM9' 
     : (visitedId 
@@ -82,7 +83,7 @@ export default function LeaderTravelManagementPage() {
         || '9ayHMyZf4SRw2gof1AM9');
   const communityDocRef = useMemoFirebase(() => (communityId && db ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityDocRef);
-  const communityName = impersonating?.communityName || userProfile?.communityName || communityData?.name || 'Show Home Community, "Display Only"';
+  const communityName = (communityData as any)?.name || (visitedId ? visitedName : null) || impersonating?.communityName || userProfile?.communityName || 'Show Home Community, "Display Only"';
 
   const [services, setServices] = React.useState<TravelServiceItem[]>([]);
   const [isSaving, setIsSaving] = React.useState(false);

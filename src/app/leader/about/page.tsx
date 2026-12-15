@@ -129,7 +129,11 @@ export default function LeaderAboutPage() {
 
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
   const demoPrefix = isDemo ? '/demo' : '';
-  const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+  const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const visitedName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
+  const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+  const communityDocRef = useMemoFirebase(() => (communityId && db && !isDemo ? doc(db, 'communities', communityId) : null), [communityId, db, isDemo]);
+  const { data: communityDocData } = useDoc(communityDocRef);
 
   const communityProfileRef = useMemoFirebase(() => {
     if (!communityId || !db || isDemo) return null;
@@ -425,7 +429,9 @@ export default function LeaderAboutPage() {
     );
   }
 
-  const displayName = isDemo ? "Oakridge & DemoVille" : (userProfile?.communityName || 'Your Community');
+  const displayName = isDemo
+    ? "Oakridge & DemoVille"
+    : ((communityDocData as any)?.name || (visitedId ? visitedName : null) || (userProfile as any)?.impersonating?.communityName || userProfile?.communityName || 'Your Community');
 
   return (
     <div className="space-y-8">

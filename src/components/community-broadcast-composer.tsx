@@ -70,7 +70,14 @@ export function CommunityBroadcastComposer() {
     
     const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
     const isOwner = userProfile?.accountType === 'owner' || user?.email === 'allan_jamieson@outlook.com';
-    const effectiveCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+    const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const visitedName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
+    const effectiveCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+    const effectiveCommunityRef = useMemoFirebase(() => (effectiveCommunityId && db ? doc(db, 'communities', effectiveCommunityId) : null), [effectiveCommunityId, db]);
+    const { data: effectiveCommunityDoc } = useDoc(effectiveCommunityRef);
+    const effectiveCommunityName = isDemo
+        ? 'Oakridge Demo Community'
+        : ((effectiveCommunityDoc as any)?.name || (visitedId ? visitedName : null) || (userProfile as any)?.impersonating?.communityName || userProfile?.communityName || 'your community');
     
     const communityRoleData = effectiveCommunityId && userProfile?.communityRoles ? userProfile.communityRoles[effectiveCommunityId] : null;
     const activeRole = communityRoleData?.role || userProfile?.role;
@@ -321,7 +328,7 @@ export function CommunityBroadcastComposer() {
                     <div className="flex items-center gap-2 p-3 rounded-md bg-muted/50 border">
                         <Users className="h-5 w-5 text-muted-foreground" />
                         <p className="text-sm text-muted-foreground">
-                            This announcement will be sent to the community of <span className="font-semibold text-foreground">{userProfile?.communityName || 'your community'}</span>.
+                            This announcement will be sent to the community of <span className="font-semibold text-foreground">{effectiveCommunityName}</span>.
                         </p>
                     </div>
                 </div>

@@ -319,11 +319,13 @@ function PlatformSettingsContent() {
   const impersonating = (userProfile as any)?.impersonating;
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
     const demoPrefix = isDemo ? '/demo' : '';
-    const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
-  const communityName = impersonating?.communityName || userProfile?.communityName;
+    const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+    const visitedName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
+    const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
   
   const communityRef = useMemoFirebase(() => (communityId && db ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityRef);
+  const communityName = (communityData as any)?.name || (visitedId ? visitedName : null) || impersonating?.communityName || userProfile?.communityName || 'Community Hub';
 
   const communityProfileDocRef = useMemoFirebase(() => {
     if (!communityId || !db) return null;
