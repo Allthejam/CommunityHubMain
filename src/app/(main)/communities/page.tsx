@@ -784,7 +784,7 @@ export default function CommunitiesDiscoveryPage() {
                                     <Slider
                                         value={[maxDistanceMiles]}
                                         min={5}
-                                        max={60}
+                                        max={150}
                                         step={5}
                                         onValueChange={(val) => setMaxDistanceMiles(val[0])}
                                     />

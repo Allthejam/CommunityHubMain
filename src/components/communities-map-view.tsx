@@ -158,6 +158,51 @@ export default function CommunitiesMapView({
 
             // 1. Render Community Pins & Boundaries if enabled
             if (showCommunityBoundaries) {
+                const buildCommunityPopup = (community: PublicCommunityData) => {
+                    const isActive = community.status === 'active' || (community.leaderCount || 0) > 0;
+                    const popupContent = document.createElement('div');
+                    popupContent.className = 'p-1 min-w-[200px] text-slate-900';
+                    popupContent.innerHTML = `
+                        <div style="font-weight: 700; font-size: 15px; margin-bottom: 2px;">${community.name}</div>
+                        <div style="font-size: 12px; color: #64748b; margin-bottom: 8px;">${[community.region, community.state].filter(Boolean).join(', ')}</div>
+                        <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                            <span style="background: ${isActive ? '#ecfdf5' : '#fffbeb'}; color: ${isActive ? '#047857' : '#b45309'}; font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 600;">
+                                ${isActive ? 'Active Community' : 'Leader Role Available'}
+                            </span>
+                        </div>
+                        <div style="font-size: 12px; color: #475569; margin-bottom: 10px;">
+                            👥 <strong>${community.memberCount || 0}</strong> Members &bull; 👑 <strong>${community.leaderCount || 0}</strong> Leaders
+                        </div>
+                        <button type="button" data-visit-community="${community.id}" style="width: 100%; background: #4f46e5; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer;">
+                            Visit Community Hub
+                        </button>
+                    `;
+
+                    popupContent.querySelector(`[data-visit-community="${community.id}"]`)?.addEventListener('click', async () => {
+                        if (!user) {
+                            router.push('/signup');
+                            return;
+                        }
+                        if (typeof window !== 'undefined') {
+                            sessionStorage.setItem('visitedCommunityId', community.id);
+                            sessionStorage.setItem('visitedCommunityName', community.name);
+                            window.dispatchEvent(new Event('community-change'));
+                        }
+                        const res = await updateUserCommunityAction({ userId: user.uid, communityId: community.id }).catch((e) => {
+                            console.error("updateUserCommunityAction error:", e);
+                            return { success: true, communityName: community.name };
+                        });
+                        if (res.success) {
+                            toast({ title: "Community Switched!", description: `Now viewing ${community.name}` });
+                            window.location.href = `/home?community=${community.id}`;
+                        } else {
+                            toast({ title: "Error", description: res.error || "Failed to switch community", variant: "destructive" });
+                        }
+                    });
+
+                    return popupContent;
+                };
+
                 communities.forEach(community => {
                     let coords = community.centroid;
 
@@ -184,55 +229,14 @@ export default function CommunitiesMapView({
                     });
 
                     const marker = L.marker([coords.lat, coords.lng], { icon: customIcon });
-
-                    const popupContent = document.createElement('div');
-                    popupContent.className = 'p-1 min-w-[200px] text-slate-900';
-                    popupContent.innerHTML = `
-                        <div style="font-weight: 700; font-size: 15px; margin-bottom: 2px;">${community.name}</div>
-                        <div style="font-size: 12px; color: #64748b; margin-bottom: 8px;">${[community.region, community.state].filter(Boolean).join(', ')}</div>
-                        <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                            <span style="background: ${isActive ? '#ecfdf5' : '#fffbeb'}; color: ${isActive ? '#047857' : '#b45309'}; font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 600;">
-                                ${isActive ? 'Active Community' : 'Leader Role Available'}
-                            </span>
-                        </div>
-                        <div style="font-size: 12px; color: #475569; margin-bottom: 10px;">
-                            👥 <strong>${community.memberCount || 0}</strong> Members &bull; 👑 <strong>${community.leaderCount || 0}</strong> Leaders
-                        </div>
-                        <button id="btn-visit-${community.id}" style="width: 100%; background: #4f46e5; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer;">
-                            Visit Community Hub
-                        </button>
-                    `;
-
-                    popupContent.querySelector(`#btn-visit-${community.id}`)?.addEventListener('click', async () => {
-                        if (!user) {
-                            router.push('/signup');
-                            return;
-                        }
-                        if (typeof window !== 'undefined') {
-                            sessionStorage.setItem('visitedCommunityId', community.id);
-                            sessionStorage.setItem('visitedCommunityName', community.name);
-                            window.dispatchEvent(new Event('community-change'));
-                        }
-                        const res = await updateUserCommunityAction({ userId: user.uid, communityId: community.id }).catch((e) => {
-                            console.error("updateUserCommunityAction error:", e);
-                            return { success: true, communityName: community.name };
-                        });
-                        if (res.success) {
-                            toast({ title: "Community Switched!", description: `Now viewing ${community.name}` });
-                            window.location.href = `/home?community=${community.id}`;
-                        } else {
-                            toast({ title: "Error", description: res.error || "Failed to switch community", variant: "destructive" });
-                        }
-                    });
-
-                    marker.bindPopup(popupContent);
+                    marker.bindPopup(() => buildCommunityPopup(community));
                     marker.on('click', () => onSelectCommunity(community.id));
 
                     markersLayerRef.current?.addLayer(marker);
                     markersMapRef.current.set(community.id, marker);
                 });
 
-                // Render GeoJSON boundary polygons across communities
+                // Render GeoJSON boundary polygons across ALL mapped communities — clickable to visit directly
                 const boundarySource = (allCommunities && allCommunities.length > 0) ? allCommunities : communities;
                 boundarySource.forEach(c => {
                     if (c.boundary) {
@@ -244,12 +248,17 @@ export default function CommunitiesMapView({
                                 style: {
                                     color: polyColor,
                                     weight: 2,
-                                    opacity: 0.8,
+                                    opacity: 0.85,
                                     fillColor: polyColor,
-                                    fillOpacity: 0.15,
+                                    fillOpacity: 0.16,
                                     dashArray: '5, 5'
                                 }
-                            }).bindTooltip(`<b>${c.name}</b><br/>${c.region || ''}`, { permanent: false, direction: 'center' });
+                            });
+                            poly.bindTooltip(`<b>${c.name}</b><br/>${c.region || ''} <span style="opacity:0.75">(Click to visit)</span>`, { permanent: false, direction: 'center' });
+                            poly.bindPopup(() => buildCommunityPopup(c));
+                            poly.on('click', () => onSelectCommunity(c.id));
+                            poly.on('mouseover', () => poly.setStyle({ fillOpacity: 0.3, weight: 3 }));
+                            poly.on('mouseout', () => poly.setStyle({ fillOpacity: 0.16, weight: 2 }));
                             markersLayerRef.current?.addLayer(poly);
                         } catch (e) {
                             // ignore malformed geojson
