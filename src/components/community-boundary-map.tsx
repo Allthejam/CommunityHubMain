@@ -69,6 +69,7 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
     const [isFullscreen, setIsFullscreen] = React.useState(false);
     const [isTallMode, setIsTallMode] = React.useState(false);
     const [isApprovingProvisional, setIsApprovingProvisional] = React.useState(false);
+    const [largeAreaWarning, setLargeAreaWarning] = React.useState<{ label: string; sqMiles: number } | null>(null);
 
     // Sync initial props if loaded asynchronously from Firestore
     React.useEffect(() => {
@@ -348,20 +349,64 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
 
     const handleSearch = async (e?: React.FormEvent, customQuery?: string) => {
         if (e) e.preventDefault();
-        const rawQueryText = customQuery || address;
+        const rawQueryText = (customQuery || address).trim();
         if (!rawQueryText || !mapInstanceRef.current) return;
         
         if (customQuery) setAddress(customQuery);
         setIsSearching(true);
+        setLargeAreaWarning(null);
 
         const lowerText = rawQueryText.toLowerCase();
-        const matchedKey = Object.keys(SCOTTISH_REGION_RELATIONS).find(k => lowerText.includes(k));
+        const matchedKey = showPresets ? Object.keys(SCOTTISH_REGION_RELATIONS).find(k => lowerText.includes(k)) : undefined;
         const relInfo = matchedKey ? SCOTTISH_REGION_RELATIONS[matchedKey] : null;
+
+        const pickBestResult = (list: any[]) => {
+            if (!Array.isArray(list) || list.length === 0) return null;
+            const polyMatch = list.find(
+                (d: any) => d.geojson && (d.geojson.type === 'Polygon' || d.geojson.type === 'MultiPolygon')
+            );
+            return polyMatch || list[0];
+        };
+
+        const buildStarterOctagonGeoJson = (centerLat: number, centerLng: number, bbox?: string[]) => {
+            // Compute a sensible neighbourhood radius in degrees (clamped ~0.6km to ~2.5km)
+            let dLat = 0.012; // ~1.3 km
+            let dLng = 0.012 / Math.max(0.3, Math.cos((centerLat * Math.PI) / 180));
+            if (Array.isArray(bbox) && bbox.length === 4) {
+                const s = parseFloat(bbox[0]);
+                const n = parseFloat(bbox[1]);
+                const w = parseFloat(bbox[2]);
+                const e = parseFloat(bbox[3]);
+                if ([s, n, w, e].every(Number.isFinite)) {
+                    const spanLat = Math.abs(n - s) / 2;
+                    const spanLng = Math.abs(e - w) / 2;
+                    dLat = Math.min(Math.max(spanLat, 0.006), 0.024);
+                    dLng = Math.min(Math.max(spanLng, 0.01), 0.04);
+                }
+            }
+            const ring: [number, number][] = [];
+            for (let i = 0; i < 8; i++) {
+                const angle = (i * Math.PI) / 4;
+                ring.push([
+                    Number((centerLng + dLng * Math.cos(angle)).toFixed(6)),
+                    Number((centerLat + dLat * Math.sin(angle)).toFixed(6)),
+                ]);
+            }
+            ring.push(ring[0]);
+            return {
+                type: 'Feature',
+                properties: { name: rawQueryText, provisionalStarter: true },
+                geometry: {
+                    type: 'Polygon',
+                    coordinates: [ring],
+                },
+            };
+        };
 
         try {
             let item: any = null;
 
-            // Priority 1: Direct OpenStreetMap Relation ID Lookup for detailed high-res region MultiPolygons
+            // Priority 1: Direct OpenStreetMap Relation ID Lookup for Regional Network presets
             if (relInfo) {
                 try {
                     const lookupResp = await fetch(`https://nominatim.openstreetmap.org/lookup?osm_ids=${relInfo.osmId}&format=json&polygon_geojson=1`);
@@ -374,54 +419,117 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
                 }
             }
 
-            // Priority 2: Strict Administrative Relation Search in GB (osm_type=R)
+            // Priority 2: UK-wide Search (prefers Polygon/MultiPolygon results across all of GB)
             if (!item) {
-                const searchTerm = relInfo ? relInfo.searchFallback : `${rawQueryText}, Scotland, UK`;
-                const searchResp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&countrycodes=gb&osm_type=R&q=${encodeURIComponent(searchTerm)}`);
+                const searchTerm = relInfo ? relInfo.searchFallback : rawQueryText;
+                const searchResp = await fetch(
+                    `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&countrycodes=gb&limit=8&q=${encodeURIComponent(searchTerm)}`
+                );
                 const searchData = await searchResp.json();
-                if (searchData && searchData.length > 0) {
-                    item = searchData.find((d: any) => d.geojson && (d.geojson.type === 'Polygon' || d.geojson.type === 'MultiPolygon')) || searchData[0];
-                }
+                item = pickBestResult(searchData);
             }
 
-            // Priority 3: Fallback general search
-            if (!item) {
-                const searchResp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&countrycodes=gb&q=${encodeURIComponent(rawQueryText)}`);
+            // Priority 3: If multi-word without comma (e.g. "Salford Manchester"), retry comma-separated
+            if (!item && !rawQueryText.includes(',') && rawQueryText.includes(' ')) {
+                const parts = rawQueryText.split(/\s+/);
+                const commaQuery = `${parts[0]}, ${parts.slice(1).join(' ')}`;
+                const searchResp = await fetch(
+                    `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&countrycodes=gb&limit=8&q=${encodeURIComponent(commaQuery)}`
+                );
                 const searchData = await searchResp.json();
-                if (searchData && searchData.length > 0) {
-                    item = searchData[0];
-                }
+                item = pickBestResult(searchData);
             }
 
-            // Render high-res detailed MultiPolygon onto Leaflet map
-            if (item && item.geojson && (item.geojson.type === 'Polygon' || item.geojson.type === 'MultiPolygon')) {
-                const L = (window as any).L;
-                if (L && drawnItemsRef.current) {
+            const L = (window as any).L;
+            if (item && L && drawnItemsRef.current) {
+                const hasRealPolygon =
+                    item.geojson && (item.geojson.type === 'Polygon' || item.geojson.type === 'MultiPolygon');
+
+                let geoJsonToUse: any = null;
+                if (hasRealPolygon) {
+                    geoJsonToUse = item.geojson;
+                } else if (item.lat && item.lon) {
+                    geoJsonToUse = buildStarterOctagonGeoJson(
+                        parseFloat(item.lat),
+                        parseFloat(item.lon),
+                        item.boundingbox
+                    );
+                }
+
+                if (geoJsonToUse) {
                     drawnItemsRef.current.clearLayers();
-                    const layer = L.geoJSON(item.geojson, {
-                        style: {
+                    const parseRing = (ring: any[]): [number, number][] => ring.map((pt: any) => [pt[1], pt[0]]);
+                    const geom = geoJsonToUse.geometry || geoJsonToUse;
+                    let layer: any = null;
+
+                    if (geom?.type === 'Polygon' && Array.isArray(geom.coordinates?.[0])) {
+                        layer = L.polygon(parseRing(geom.coordinates[0]), {
                             color: '#10b981',
                             weight: 3,
                             fillColor: '#10b981',
-                            fillOpacity: 0.25
-                        }
-                    });
+                            fillOpacity: 0.25,
+                        });
+                    } else if (geom?.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
+                        const multiLatLngs = geom.coordinates.map((poly: any[]) => parseRing(poly[0]));
+                        layer = L.polygon(multiLatLngs, {
+                            color: '#10b981',
+                            weight: 3,
+                            fillColor: '#10b981',
+                            fillOpacity: 0.25,
+                        });
+                    } else {
+                        layer = L.geoJSON(geoJsonToUse, {
+                            style: {
+                                color: '#10b981',
+                                weight: 3,
+                                fillColor: '#10b981',
+                                fillOpacity: 0.25,
+                            },
+                        });
+                    }
+
                     drawnItemsRef.current.addLayer(layer);
-                    setBoundaryData(JSON.stringify(item.geojson));
+                    setBoundaryData(JSON.stringify(geoJsonToUse));
                     setIsBoundaryModified(true);
                     setOverlapResult(null);
+                    setAcknowledgeOverlap(false);
 
                     const bounds = layer.getBounds();
                     if (bounds && bounds.isValid()) {
                         mapInstanceRef.current?.fitBounds(bounds, { padding: [30, 30] });
+
+                        // Estimate approximate area in sq miles to warn about huge city/borough polygons
+                        if (!showPresets) {
+                            const latDiffMiles = Math.abs(bounds.getNorth() - bounds.getSouth()) * 69.0;
+                            const midLatRad = (((bounds.getNorth() + bounds.getSouth()) / 2) * Math.PI) / 180;
+                            const lngDiffMiles = Math.abs(bounds.getEast() - bounds.getWest()) * 69.0 * Math.cos(midLatRad);
+                            const approxSqMiles = Math.round(latDiffMiles * lngDiffMiles);
+                            if (approxSqMiles > 25) {
+                                setLargeAreaWarning({
+                                    label: item.display_name?.split(',')[0] || rawQueryText,
+                                    sqMiles: approxSqMiles,
+                                });
+                            }
+                        }
                     }
+
+                    // Show neighbouring community boundaries automatically so user can avoid overlaps
+                    if (allBoundariesLayerRef.current && allBoundariesLayerRef.current.getLayers().length === 0) {
+                        handleShowAll().catch(() => {});
+                    }
+
+                    const placeName = item.display_name?.split(',')[0] || rawQueryText;
                     toast({
-                        title: "Detailed Regional Boundary Loaded!",
-                        description: `Auto-drawn detailed administrative region polygon for "${item.display_name.split(',')[0]}".`
+                        title: hasRealPolygon ? 'Boundary Loaded!' : 'Provisional Starter Boundary Drawn!',
+                        description: hasRealPolygon
+                            ? `Loaded map boundary for "${placeName}". Use the edit tool to trim or refine it, then click Check for Overlaps.`
+                            : `No official polygon existed for "${placeName}", so an editable starter boundary was placed over the area. Drag the corners to shape it.`,
                     });
+                } else {
+                    toast({ variant: 'destructive', title: 'Location not found', description: `Could not locate "${rawQueryText}" in the UK.` });
                 }
             } else {
-                toast({ variant: 'destructive', title: 'Location not found', description: `Could not locate region polygon for "${rawQueryText}".` });
+                toast({ variant: 'destructive', title: 'Location not found', description: `Could not locate "${rawQueryText}" in the UK. Try including the town or postcode.` });
             }
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error searching location' });
@@ -684,7 +792,7 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
                     <form onSubmit={handleSearch} className="flex-1 min-w-[260px] flex gap-2">
                         <Input 
                             type="text"
-                            placeholder={showPresets ? "Search boundary or region (e.g. National Park, Regional District)..." : "Search boundary or township (e.g. Oakridge, DemoVille)..."}
+                            placeholder={showPresets ? "Search boundary or region (e.g. National Park, Regional District)..." : "Search any UK town, neighbourhood or postcode (e.g. Salford Manchester, Ullapool)..."}
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
                             disabled={disabled}
@@ -730,6 +838,18 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
                         </Button>
                     </div>
                 </div>
+
+                {largeAreaWarning && !showPresets && (
+                    <Alert className="border-amber-400/80 bg-amber-50/80 dark:bg-amber-950/35 text-amber-950 dark:text-amber-100 py-2.5">
+                        <AlertTriangle className="h-4 w-4 text-amber-600" />
+                        <AlertTitle className="text-xs font-bold">
+                            Large City / Borough Boundary Loaded (~{largeAreaWarning.sqMiles} sq miles)
+                        </AlertTitle>
+                        <AlertDescription className="text-xs leading-relaxed">
+                            <strong>{largeAreaWarning.label}</strong> covers a wide urban area that may contain multiple local communities. Consider using the edit tool to trim this boundary to a specific neighbourhood or ward (or use a Regional Network for city-wide coverage) to avoid overlapping neighbouring hubs.
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 {showPresets && (!isLocked ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
