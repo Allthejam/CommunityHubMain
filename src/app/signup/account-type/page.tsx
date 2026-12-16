@@ -10,10 +10,10 @@ import {
   Globe,
   Map,
   HelpCircle,
-  Mic, Play, Pause, ChevronRight, Sparkles
+  Mic, Play, Pause, ChevronRight, Sparkles, MapPin
 } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -81,13 +81,14 @@ const accountTypes = [
 
 interface AccountTypeItemProps {
   acc: (typeof accountTypes)[0];
+  communityParam?: string | null;
   playingAudioId: string | null;
   onTogglePlay: (id: string) => void;
   setPlayingAudioId: React.Dispatch<React.SetStateAction<string | null>>;
   audioRefs: React.MutableRefObject<Record<string, HTMLAudioElement | null>>;
 }
 
-function AccountTypeItem({ acc, playingAudioId, onTogglePlay, setPlayingAudioId, audioRefs }: AccountTypeItemProps) {
+function AccountTypeItem({ acc, communityParam, playingAudioId, onTogglePlay, setPlayingAudioId, audioRefs }: AccountTypeItemProps) {
     const db = useFirestore();
     const router = useRouter();
     const audioTourRef = useMemoFirebase(() => db ? doc(db, 'audioTours', acc.audioTourId) : null, [db, acc.audioTourId]);
@@ -106,9 +107,11 @@ function AccountTypeItem({ acc, playingAudioId, onTogglePlay, setPlayingAudioId,
         }
     }, [acc.audioTourId, setPlayingAudioId, audioRefs]);
 
+    const targetHref = communityParam ? `${acc.href}?community=${encodeURIComponent(communityParam)}` : acc.href;
+
     return (
         <div 
-            onClick={() => router.push(acc.href)} 
+            onClick={() => router.push(targetHref)} 
             className="p-4 rounded-lg border-2 border-border hover:border-primary/50 cursor-pointer transition-all flex items-start gap-4"
         >
             <acc.icon className="h-8 w-8 text-primary mt-1" />
@@ -155,7 +158,19 @@ function AccountTypeItem({ acc, playingAudioId, onTogglePlay, setPlayingAudioId,
 
 
 export default function AccountTypePage() {
+    return (
+        <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background p-4">Loading...</div>}>
+            <AccountTypePageInner />
+        </React.Suspense>
+    );
+}
+
+function AccountTypePageInner() {
     const db = useFirestore();
+    const searchParams = useSearchParams();
+    const communityParam = searchParams?.get('community') || searchParams?.get('hub') || null;
+    const prefillCommRef = useMemoFirebase(() => (db && communityParam ? doc(db, 'communities', communityParam) : null), [db, communityParam]);
+    const { data: prefillCommData } = useDoc<any>(prefillCommRef);
     const [playingAudioId, setPlayingAudioId] = React.useState<string | null>(null);
     const audioRefs = React.useRef<Record<string, HTMLAudioElement | null>>({});
 
@@ -211,6 +226,12 @@ export default function AccountTypePage() {
         <Card>
           <CardHeader className="items-center text-center">
             <Logo className="mb-4 h-12 w-12 text-primary" />
+            {prefillCommData?.name && (
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                <MapPin className="h-3.5 w-3.5" />
+                Joining {prefillCommData.name}{prefillCommData.region ? ` (${prefillCommData.region})` : ''}
+              </div>
+            )}
             <CardTitle className="text-3xl">Choose Your Account Type</CardTitle>
             <CardDescription className="flex items-center gap-2">
               Select the option that best describes you to get started.
@@ -233,6 +254,7 @@ export default function AccountTypePage() {
                 <AccountTypeItem 
                     key={type.href} 
                     acc={type}
+                    communityParam={communityParam}
                     playingAudioId={playingAudioId}
                     onTogglePlay={togglePlay}
                     setPlayingAudioId={setPlayingAudioId}

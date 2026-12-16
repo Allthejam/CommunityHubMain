@@ -21,8 +21,11 @@ import {
     ArrowDown,
     Search,
     ChevronLeft,
-    ChevronRight
+    ChevronRight,
+    QrCode,
+    Printer
 } from 'lucide-react';
+import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
@@ -275,14 +278,43 @@ export default function LeaderMarketingPage() {
 
     return (
         <div className="space-y-8">
-            <div>
-                <h1 className="text-3xl font-bold tracking-tight font-headline flex items-center gap-2">
-                    <Megaphone className="h-8 w-8 text-primary" />
-                    Marketing Materials
-                </h1>
-                <p className="text-muted-foreground">
-                    Use these pre-made campaigns to promote Community Hub to your local area.
-                </p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight font-headline flex items-center gap-2">
+                        <Megaphone className="h-8 w-8 text-primary" />
+                        Marketing Materials
+                    </h1>
+                    <p className="text-muted-foreground">
+                        Use these pre-made campaigns and printable QR posters to promote Community Hub to your local area.
+                    </p>
+                </div>
+                <Button asChild className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold shadow-md border-0 self-start md:self-auto">
+                    <Link href={typeof window !== 'undefined' && window.location.pathname.startsWith('/demo') ? '/demo/leader/qr-posters' : '/leader/qr-posters'}>
+                        <QrCode className="mr-2 h-4 w-4" />
+                        Open QR & Print Poster Studio
+                    </Link>
+                </Button>
+            </div>
+
+            <div className="rounded-2xl border-2 border-emerald-500/25 bg-gradient-to-r from-emerald-600/10 via-teal-600/10 to-amber-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                    <div className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                        <Printer className="h-3.5 w-3.5" />
+                        Shop Window & Noticeboard Posters
+                    </div>
+                    <h2 className="text-lg font-bold text-foreground">
+                        Print Town QR Posters Pre-Linked to Your Community Hub
+                    </h2>
+                    <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
+                        Create ready-to-hang A4 posters with center-logo QR codes for Residents, Local High Street Shops, and Community Groups — automatically pre-selecting your town on signup.
+                    </p>
+                </div>
+                <Button asChild variant="outline" className="font-bold border-emerald-500/40 hover:bg-emerald-500/10 shrink-0">
+                    <Link href={typeof window !== 'undefined' && window.location.pathname.startsWith('/demo') ? '/demo/leader/qr-posters' : '/leader/qr-posters'}>
+                        <QrCode className="mr-2 h-4 w-4 text-emerald-600" />
+                        Design & Print Posters
+                    </Link>
+                </Button>
             </div>
 
             <Card>

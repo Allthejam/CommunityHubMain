@@ -65,6 +65,15 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
 
   const searchParams = useSearchParams();
   const claimBusinessId = searchParams?.get('claim') || null;
+  const prefillCommunityParam = searchParams?.get('community') || searchParams?.get('hub') || null;
+  const [prefilledHubBanner, setPrefilledHubBanner] = useState<{
+    id: string;
+    name: string;
+    region?: string;
+    state?: string;
+    country?: string;
+  } | null>(null);
+  const prefilledAppliedRef = React.useRef<string | null>(null);
   const [claimingBusiness, setClaimingBusiness] = useState<{
     id: string;
     businessName: string;
@@ -418,6 +427,74 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
     }
   }, [db, accountType]);
 
+  // Auto-prefill Country / State / Region / Community when arriving via QR code (?community=<hubId>)
+  useEffect(() => {
+    if (!db || !prefillCommunityParam) return;
+    if (prefilledAppliedRef.current === prefillCommunityParam) return;
+    prefilledAppliedRef.current = prefillCommunityParam;
+
+    (async () => {
+      try {
+        const commSnap = await getDoc(doc(db, 'communities', prefillCommunityParam));
+        if (!commSnap.exists()) return;
+        const data = commSnap.data();
+
+        let countryId: string | null = data.countryId || null;
+        let stateId: string | null = data.stateId || null;
+        let regionId: string | null = data.regionId || null;
+
+        if (!countryId && data.country) {
+          const cSnap = await getDocs(
+            query(collection(db, 'locations'), where('type', '==', 'country'), where('name', '==', data.country), limit(1))
+          );
+          if (!cSnap.empty) countryId = cSnap.docs[0].id;
+        }
+        if (!stateId && countryId && data.state) {
+          const sSnap = await getDocs(
+            query(
+              collection(db, 'locations'),
+              where('type', '==', 'state'),
+              where('parent', '==', countryId),
+              where('name', '==', data.state),
+              limit(1)
+            )
+          );
+          if (!sSnap.empty) stateId = sSnap.docs[0].id;
+        }
+        if (!regionId && stateId && data.region) {
+          const rSnap = await getDocs(
+            query(
+              collection(db, 'locations'),
+              where('type', '==', 'region'),
+              where('parent', '==', stateId),
+              where('name', '==', data.region),
+              limit(1)
+            )
+          );
+          if (!rSnap.empty) regionId = rSnap.docs[0].id;
+        }
+
+        setPrefilledHubBanner({
+          id: commSnap.id,
+          name: data.name || 'Community Hub',
+          region: data.region,
+          state: data.state,
+          country: data.country,
+        });
+
+        await handleCommunitySelection({
+          id: null,
+          country: countryId,
+          state: stateId,
+          region: regionId,
+          community: commSnap.id,
+        });
+      } catch (err) {
+        console.warn('Could not auto-prefill community from QR link:', err);
+      }
+    })();
+  }, [db, prefillCommunityParam, handleCommunitySelection]);
+
   const isSubmitting = isPending;
   const isRegionalAccount = accountType === 'regional';
   const requiresCommunity = accountType && !['advertiser', 'national', 'regional'].includes(accountType);
@@ -473,6 +550,26 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
   return (
     <>
       <form onSubmit={handleSignUp} className="space-y-6">
+        {prefilledHubBanner && (
+          <div className="rounded-xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-cyan-500/10 p-3.5 flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-emerald-600 text-white shrink-0">
+              <MapPin className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                Direct Community Hub Invite
+              </div>
+              <p className="text-sm font-bold text-foreground truncate">
+                Joining {prefilledHubBanner.name}
+                {prefilledHubBanner.region ? (
+                  <span className="font-normal text-muted-foreground">
+                    {' '}• {prefilledHubBanner.region}{prefilledHubBanner.state ? `, ${prefilledHubBanner.state}` : ''}
+                  </span>
+                ) : null}
+              </p>
+            </div>
+          </div>
+        )}
         {claimingBusiness && (
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2.5">
             <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">
@@ -755,7 +852,8 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
                         No, continue with my {accountType} account
                     </Button>
                         <Button onClick={() => {
-                            router.push('/signup/leader');
+                            const targetId = selectedCommunityInfo?.id && selectedCommunityInfo.id !== 'new' ? selectedCommunityInfo.id : prefillCommunityParam;
+                            router.push(targetId ? `/signup/leader?community=${encodeURIComponent(targetId)}` : '/signup/leader');
                         }}>
                         Yes, I want to be a Leader
                     </Button>
