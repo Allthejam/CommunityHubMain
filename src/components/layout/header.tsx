@@ -638,23 +638,95 @@ export default function AppHeader() {
                       <DropdownMenuItem asChild><Link href="/report-issue"><ShieldAlert className="mr-2 h-4 w-4" /><span>Report an Issue</span></Link></DropdownMenuItem>
                       <Dialog open={isCommunityDialogOpen} onOpenChange={setIsCommunityDialogOpen}>
                           <DialogTrigger asChild>
-                              <DropdownMenuItem onSelect={(e) => e.preventDefault()}><MapIcon className="mr-2 h-4 w-4" /><span>Visit Another Community</span></DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={(e) => e.preventDefault()}
+                                className="my-1 py-2 font-semibold text-teal-800 dark:text-teal-200 bg-gradient-to-r from-teal-500/15 to-sky-500/15 hover:from-teal-500/25 hover:to-sky-500/25 focus:from-teal-500/25 focus:to-sky-500/25 border border-teal-500/30 rounded-md cursor-pointer flex items-center justify-between"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <Compass className="h-4 w-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                                  <span className="text-xs">Visit Another Community</span>
+                                </div>
+                                <span className="text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
+                                  Explore
+                                </span>
+                              </DropdownMenuItem>
                           </DialogTrigger>
-                          <DialogContent className="sm:max-w-lg grid grid-rows-[auto,minmax(0,1fr),auto] p-0 max-h-[90vh]">
-                              <DialogHeader className="p-6 pb-0">
-                                  <DialogTitle>Switch Community</DialogTitle>
-                                  <DialogDescription>Select a new community to view its content.</DialogDescription>
+                          <DialogContent className="sm:max-w-lg grid grid-rows-[auto,minmax(0,1fr),auto] p-0 max-h-[90vh] overflow-hidden border-0 shadow-2xl">
+                              <DialogHeader className="bg-gradient-to-r from-slate-900 via-teal-800 to-sky-700 text-white p-6 space-y-2 text-left">
+                                  <div className="flex items-center gap-3">
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 border border-white/25 shadow-inner shrink-0">
+                                      <Compass className="h-6 w-6 text-teal-200" />
+                                    </div>
+                                    <div className="space-y-0.5">
+                                      <Badge className="bg-white/20 hover:bg-white/20 text-white border-white/30 text-[10px] font-bold uppercase tracking-wider">
+                                        Community Explorer
+                                      </Badge>
+                                      <DialogTitle className="text-xl font-black tracking-tight text-white">
+                                        Visit Another Community
+                                      </DialogTitle>
+                                    </div>
+                                  </div>
+                                  <DialogDescription className="text-sky-100/90 text-xs leading-relaxed pt-1">
+                                    Browse live news, weather, roadworks, events &amp; local shops in another registered hub. Your home community ({homeCommunityName}) stays safely saved.
+                                  </DialogDescription>
                               </DialogHeader>
                               <ScrollArea className="h-auto">
-                                  <div className="p-6">
-                                      <CommunitySelector selection={communitySelection} onSelectionChange={setCommunitySelection} isLocationVerified={isLocationVerified} onVerificationChange={setIsLocationVerified} allowCreation={false} />
+                                  <div className="p-6 space-y-4">
+                                      {isVisiting ? (
+                                        <div className="rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/30 p-3 flex items-center justify-between gap-2 text-xs">
+                                          <div className="flex items-center gap-2 min-w-0 text-amber-900 dark:text-amber-200">
+                                            <MapPin className="h-4 w-4 text-amber-600 shrink-0" />
+                                            <span className="truncate">
+                                              Currently visiting <strong>{visitedCommunityName}</strong>
+                                            </span>
+                                          </div>
+                                          <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => {
+                                              setIsCommunityDialogOpen(false);
+                                              handleReturnHome();
+                                            }}
+                                            disabled={isSwitching}
+                                            className="h-7 text-[11px] font-bold border-amber-400 bg-amber-100 hover:bg-amber-200 text-amber-950 dark:bg-amber-900/60 dark:text-amber-100 shrink-0 gap-1"
+                                          >
+                                            <HomeIcon className="h-3 w-3" />
+                                            Return Home
+                                          </Button>
+                                        </div>
+                                      ) : (
+                                        <div className="rounded-xl border border-sky-200/80 dark:border-sky-800/60 bg-sky-50/60 dark:bg-sky-950/20 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                                          <span className="text-sky-900 dark:text-sky-200">
+                                            Prefer to browse visually on a map?
+                                          </span>
+                                          <Link
+                                            href="/communities"
+                                            onClick={() => setIsCommunityDialogOpen(false)}
+                                            className="font-bold text-teal-700 dark:text-teal-300 hover:underline inline-flex items-center gap-1 shrink-0"
+                                          >
+                                            <MapIcon className="h-3.5 w-3.5" />
+                                            Open Map
+                                          </Link>
+                                        </div>
+                                      )}
+
+                                      <div className="rounded-xl border border-teal-200/70 dark:border-teal-800/50 bg-gradient-to-b from-teal-50/40 to-transparent dark:from-teal-950/20 p-4">
+                                        <CommunitySelector selection={communitySelection} onSelectionChange={setCommunitySelection} isLocationVerified={isLocationVerified} onVerificationChange={setIsLocationVerified} allowCreation={false} />
+                                      </div>
                                   </div>
                               </ScrollArea>
-                              <DialogFooter className="p-6 pt-0 border-t">
-                                  <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-                                  <Button onClick={handleCommunitySwitch} disabled={isSwitching || !communitySelection?.community || communitySelection.community === 'other'}>
-                                      {isSwitching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                      Switch Community
+                              <DialogFooter className="px-6 py-4 border-t bg-muted/30 flex-row justify-end gap-2">
+                                  <DialogClose asChild>
+                                    <Button variant="outline">Cancel</Button>
+                                  </DialogClose>
+                                  <Button
+                                    onClick={handleCommunitySwitch}
+                                    disabled={isSwitching || !communitySelection?.community || communitySelection.community === 'other'}
+                                    className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold shadow-sm gap-1.5"
+                                  >
+                                      {isSwitching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Compass className="h-4 w-4" />}
+                                      Visit Community
                                   </Button>
                               </DialogFooter>
                           </DialogContent>
