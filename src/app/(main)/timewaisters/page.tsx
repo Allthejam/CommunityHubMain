@@ -31,6 +31,9 @@ import {
   Anchor,
   Coins,
   Car,
+  Music,
+  Drum,
+  Sliders,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -69,6 +72,10 @@ import { FifteenPuzzleGame } from '@/components/timewaisters/fifteen-puzzle-game
 import { BlackjackGame } from '@/components/timewaisters/blackjack-game';
 import { ReversiGame } from '@/components/timewaisters/reversi-game';
 import { UkDriverRankGame } from '@/components/timewaisters/uk-driver-rank-game';
+import { BagpipesGame } from '@/components/timewaisters/bagpipes-game';
+import { PianoGame } from '@/components/timewaisters/piano-game';
+import { DrumMachineGame } from '@/components/timewaisters/drum-machine-game';
+import { MelodyComposerGame } from '@/components/timewaisters/melody-composer-game';
 
 type GameId =
   | 'sudoku'
@@ -92,7 +99,11 @@ type GameId =
   | '15puzzle'
   | 'blackjack'
   | 'reversi'
-  | 'ukdriverrank';
+  | 'ukdriverrank'
+  | 'bagpipes'
+  | 'piano'
+  | 'drums'
+  | 'composer';
 
 interface GameInstructions {
   objective: string;
@@ -104,7 +115,7 @@ interface GameMeta {
   id: GameId;
   title: string;
   tagline: string;
-  category: 'brain' | 'classic' | 'arcade';
+  category: 'brain' | 'classic' | 'arcade' | 'music';
   badge: string;
   icon: any;
   color: string;
@@ -574,11 +585,91 @@ const GAMES: GameMeta[] = [
       proTip: 'Try loading the Demo Profile first to see how different advanced driving skills and Highway Code badges affect your final rank!',
     },
   },
+  {
+    id: 'bagpipes',
+    title: 'Highland Bagpipes',
+    tagline: 'Play a 9-note Highland chanter with continuous bass & tenor drones, plus guided Scottish tunes.',
+    category: 'music',
+    badge: 'Scottish Music',
+    icon: Music,
+    color: 'from-emerald-700 to-indigo-800 text-emerald-600',
+    timeEstimate: '2-10 mins',
+    component: BagpipesGame,
+    instructions: {
+      objective: 'Inflate the bag to start the authentic bass and tenor drones, then play melodies on the 9-note Highland chanter.',
+      howToPlay: [
+        'Tap "Inflate Bag (Start Drones)" to bring in the continuous drone hum.',
+        'Hold or tap any of the 9 chanter notes (Low G to High A), or use keyboard keys A through L.',
+        'Pick a Scottish tune (Scotland the Brave, Amazing Grace, or Auld Lang Syne) and hit Auto-Play or Learn / Follow Notes.',
+      ],
+      proTip: 'Turn on "Learn / Follow Notes" — the next note lights up in green so you can play Scotland the Brave step-by-step!',
+    },
+  },
+  {
+    id: 'piano',
+    title: 'Interactive Piano & Synth',
+    tagline: '2-octave playable keyboard with Grand Piano, Electric Piano, Organ & Synth voices plus play-along tunes.',
+    category: 'music',
+    badge: 'Instrument',
+    icon: Music,
+    color: 'from-indigo-600 to-sky-600 text-indigo-600',
+    timeEstimate: '2-10 mins',
+    component: PianoGame,
+    instructions: {
+      objective: 'Play freehand melodies on a 2-octave piano keyboard or follow the illuminated play-along guide.',
+      howToPlay: [
+        'Choose your sound at the top: Grand Piano, Electric Piano, Organ, or Retro Synth.',
+        'Tap the white and black keys on screen, or play with your computer keyboard (keys A–L and W, E, T, Y, U).',
+        'Select Ode to Joy, Auld Lang Syne, or Loch Lomond to hear a demo or activate Play-Along Guide.',
+      ],
+      proTip: 'Try switching to "Organ" for Auld Lang Syne or "Electric Piano" for a warm jazz feel!',
+    },
+  },
+  {
+    id: 'drums',
+    title: 'Drum Pad & Beat Maker',
+    tagline: 'Jam on live drum pads or paint your own 16-step rhythms with Classic Rock, Hip-Hop & Highland March presets.',
+    category: 'music',
+    badge: 'Beat Studio',
+    icon: Drum,
+    color: 'from-rose-600 to-amber-600 text-rose-600',
+    timeEstimate: '2-10 mins',
+    component: DrumMachineGame,
+    instructions: {
+      objective: 'Create infectious drum grooves using live pads and the 16-step beat sequencer.',
+      howToPlay: [
+        'Tap the 6 coloured Drum Pads (Kick, Snare, Hi-Hat, Clap, Tom, Cowbell) to jam live.',
+        'Click squares in the 16-step grid below to turn beats on or off, then press Play Beat.',
+        'Adjust the BPM tempo slider or load instant presets like Classic Rock, Club Dance, Hip-Hop, or Highland March.',
+      ],
+      proTip: 'Try loading Highland March and adding extra snare rolls on the off-beats while it loops live!',
+    },
+  },
+  {
+    id: 'composer',
+    title: 'Mini Melody Composer',
+    tagline: 'Paint rainbow pentatonic notes onto a 16-step music box grid — every combination sounds musical!',
+    category: 'music',
+    badge: 'Music Maker',
+    icon: Sliders,
+    color: 'from-purple-600 to-teal-600 text-purple-600',
+    timeEstimate: '2-10 mins',
+    component: MelodyComposerGame,
+    instructions: {
+      objective: 'Compose your own looping song by painting notes onto the colourful 8×16 pentatonic grid.',
+      howToPlay: [
+        'Tap any square on the grid to place or remove a musical note.',
+        'Press Play Song to loop your composition and adjust the Tempo slider.',
+        'Switch between Marimba, Music Box, and Warm Synth voices, or hit Random for instant inspiration!',
+      ],
+      proTip: 'Because the grid uses a pentatonic scale, there are no wrong notes — try stacking two notes in the same column to build chords!',
+    },
+  },
 ];
 
 export default function TimeWaistersPage() {
   const [activeGameId, setActiveGameId] = useState<GameId | null>(null);
-  const [filter, setFilter] = useState<'all' | 'brain' | 'classic' | 'arcade'>('all');
+  const [filter, setFilter] = useState<'all' | 'brain' | 'classic' | 'arcade' | 'music'>('all');
   const topRef = useRef<HTMLDivElement | null>(null);
 
   // Automatically scroll instantly to the very top whenever entering a game or returning to the arcade
@@ -644,7 +735,7 @@ export default function TimeWaistersPage() {
               <span>Coffee Break Ready</span>
             </div>
             <div className="text-xs text-muted-foreground pr-2 font-medium hidden sm:inline">
-              11 Games Available
+              {GAMES.length} Games &amp; Instruments
             </div>
           </div>
         </div>
@@ -706,9 +797,10 @@ export default function TimeWaistersPage() {
               onValueChange={(v) => setFilter(v as any)}
               className="w-full sm:w-auto"
             >
-              <TabsList className="grid grid-cols-4 w-full sm:w-auto">
-                <TabsTrigger value="all">All Games ({GAMES.length})</TabsTrigger>
-                <TabsTrigger value="brain">Brain & Word</TabsTrigger>
+              <TabsList className="grid grid-cols-3 sm:grid-cols-5 w-full sm:w-auto h-auto">
+                <TabsTrigger value="all">All ({GAMES.length})</TabsTrigger>
+                <TabsTrigger value="music">🎵 Music</TabsTrigger>
+                <TabsTrigger value="brain">Brain &amp; Word</TabsTrigger>
                 <TabsTrigger value="classic">Classics</TabsTrigger>
                 <TabsTrigger value="arcade">Arcade</TabsTrigger>
               </TabsList>
