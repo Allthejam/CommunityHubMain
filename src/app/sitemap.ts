@@ -21,6 +21,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/enterprise-partners`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/national-advertisers`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.85,
+    },
+    {
       url: `${baseUrl}/directory/advertise`,
       lastModified: new Date(),
       changeFrequency: 'weekly',
@@ -247,19 +259,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const b of businesses) {
       const lastMod = b.createdAt ? new Date(b.createdAt) : new Date();
       const freq = b.isLive ? ('daily' as const) : ('weekly' as const);
-      businessRoutes.push({
-        url: `${baseUrl}/businesses/${b.id}`,
-        lastModified: lastMod,
-        changeFrequency: freq,
-        priority: b.isLive ? 0.9 : 0.7,
-      });
+      const isNationalAdvert = b.listingType === 'featured_ad' || b.listingType === 'valued_partner';
+
+      if (!isNationalAdvert) {
+        businessRoutes.push({
+          url: `${baseUrl}/businesses/${b.id}`,
+          lastModified: lastMod,
+          changeFrequency: freq,
+          priority: b.isLive ? 0.9 : 0.7,
+        });
+      }
       businessRoutes.push({
         url: `${baseUrl}/public-directory/${b.id}`,
         lastModified: lastMod,
         changeFrequency: freq,
         priority: b.isLive ? 0.8 : 0.6,
       });
-      if ((b as any).storefrontSubscription) {
+      if (!isNationalAdvert && (b as any).storefrontSubscription) {
         businessRoutes.push({
           url: `${baseUrl}/shopping/store/${b.id}`,
           lastModified: lastMod,

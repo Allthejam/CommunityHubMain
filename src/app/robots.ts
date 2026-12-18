@@ -16,6 +16,8 @@ export default function robots(): MetadataRoute.Robots {
           '/demo/',
           '/businesses/',
           '/shopping/store/',
+          '/enterprise-partners',
+          '/national-advertisers',
           '/public-directory',
           '/public-directory/',
           '/directory/advertise',
