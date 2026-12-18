@@ -60,7 +60,7 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
     const [boundaryData, setBoundaryData] = React.useState<string | null>(initialBoundaryData);
     const [isSaving, setIsSaving] = React.useState(false);
     const [isChecking, setIsChecking] = React.useState(false);
-    const [overlapResult, setOverlapResult] = React.useState<{ overlaps: boolean; reason: string; conflictingCommunityId?: string; conflictingCommunityName?: string; conflictingCommunityGeoJson?: string; } | null>(null);
+    const [overlapResult, setOverlapResult] = React.useState<{ overlaps: boolean; error?: boolean; reason: string; conflictingCommunityId?: string; conflictingCommunityName?: string; conflictingCommunityGeoJson?: string; } | null>(null);
     const [acknowledgeOverlap, setAcknowledgeOverlap] = React.useState(false);
     const [isBoundaryModified, setIsBoundaryModified] = React.useState(false);
     const [isFetchingAll, setIsFetchingAll] = React.useState(false);
@@ -636,14 +636,18 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
         try {
             const result = await runCheckBoundaryOverlap({ communityId: communityId, geoJson: JSON.parse(boundaryData) });
             setOverlapResult(result);
-            if (result.overlaps && result.conflictingCommunityGeoJson) {
-                const L = (window as any).L;
-                const conflictLayer = L.geoJSON(JSON.parse(result.conflictingCommunityGeoJson), {
-                    style: { color: '#ef4444', weight: 2, opacity: 0.8, fillColor: '#ef4444', fillOpacity: 0.3 }
-                }).bindTooltip(`Overlaps with: ${result.conflictingCommunityName}`);
-                overlapLayerRef.current?.addLayer(conflictLayer);
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Verification Failed', description: result.reason });
+            } else {
+                if (result.overlaps && result.conflictingCommunityGeoJson) {
+                    const L = (window as any).L;
+                    const conflictLayer = L.geoJSON(JSON.parse(result.conflictingCommunityGeoJson), {
+                        style: { color: '#ef4444', weight: 2, opacity: 0.8, fillColor: '#ef4444', fillOpacity: 0.3 }
+                    }).bindTooltip(`Overlaps with: ${result.conflictingCommunityName}`);
+                    overlapLayerRef.current?.addLayer(conflictLayer);
+                }
+                setIsBoundaryModified(false);
             }
-            setIsBoundaryModified(false);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error checking for overlap', description: error.message || 'Could not perform boundary check.'});
         } finally {
@@ -980,7 +984,16 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
                         </AlertDescription>
                     </Alert>
                 )}
-                {overlapResult && !overlapResult.overlaps && !isBoundaryModified && (
+                {overlapResult?.error && (
+                    <Alert variant="destructive" className="flex-1 min-w-[250px] bg-red-50 dark:bg-red-900/20">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>Verification Failed</AlertTitle>
+                        <AlertDescription>
+                            {overlapResult.reason}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {overlapResult && !overlapResult.overlaps && !overlapResult.error && !isBoundaryModified && (
                     <Alert variant="default" className="flex-1 min-w-[250px] bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
                         <Check className="h-4 w-4 text-green-600" />
                         <AlertTitle className="text-green-800 dark:text-green-300">No Overlaps Found</AlertTitle>

@@ -414,28 +414,97 @@ export async function runApproveProvisionalBoundary(params: {
     }
 }
 
-export async function runCheckBoundaryOverlap(params: { communityId: string; geoJson: any }): Promise<{ overlaps: boolean; reason: string; conflictingCommunityId?: string; conflictingCommunityName?: string; conflictingCommunityGeoJson?: string; }> {
+export async function runCheckBoundaryOverlap(params: { communityId: string; geoJson: any }): Promise<{ overlaps: boolean; error?: boolean; reason: string; conflictingCommunityId?: string; conflictingCommunityName?: string; conflictingCommunityGeoJson?: string; }> {
     const { communityId, geoJson } = params;
 
-    const getBoundingBox = (geom: any): [number, number, number, number] => {
+    type Ring = [number, number][]; // [lon, lat][]
+
+    const extractRings = (input: any): Ring[] => {
+        const rings: Ring[] = [];
+        if (!input || typeof input !== 'object') return rings;
+
+        const addFromGeom = (geom: any) => {
+            if (!geom || !geom.coordinates) return;
+            if (geom.type === 'Polygon' && Array.isArray(geom.coordinates[0])) {
+                rings.push(geom.coordinates[0]);
+            } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
+                for (const poly of geom.coordinates) {
+                    if (Array.isArray(poly?.[0])) rings.push(poly[0]);
+                }
+            }
+        };
+
+        if (input.type === 'FeatureCollection' && Array.isArray(input.features)) {
+            for (const f of input.features) addFromGeom(f?.geometry);
+        } else if (input.type === 'Feature') {
+            addFromGeom(input.geometry);
+        } else if (input.type === 'Polygon' || input.type === 'MultiPolygon') {
+            addFromGeom(input);
+        } else if (input.geometry) {
+            addFromGeom(input.geometry);
+        }
+        return rings;
+    };
+
+    const getRingBoundingBox = (ring: Ring): [number, number, number, number] => {
         let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
-        const coordinates = geom.coordinates[0]; 
-        for (const [lon, lat] of coordinates) {
-            minLon = Math.min(minLon, lon);
-            minLat = Math.min(minLat, lat);
-            maxLon = Math.max(maxLon, lon);
-            maxLat = Math.max(maxLat, lat);
+        for (const pt of ring) {
+            if (!Array.isArray(pt) || pt.length < 2) continue;
+            const [lon, lat] = pt;
+            if (lon < minLon) minLon = lon;
+            if (lat < minLat) minLat = lat;
+            if (lon > maxLon) maxLon = lon;
+            if (lat > maxLat) maxLat = lat;
         }
         return [minLon, minLat, maxLon, maxLat];
     };
 
-    const doBoundingBoxesOverlap = (boxA: [number, number, number, number], boxB: [number, number, number, number]): boolean => {
-        const [minLonA, minLatA, maxLonA, maxLatA] = boxA;
-        const [minLonB, minLatB, maxLonB, maxLatB] = boxB;
-        if (maxLonA < minLonB || minLonA > maxLonB || maxLatA < minLatB || minLatA > maxLatB) {
-            return false;
+    const boxesOverlap = (a: [number, number, number, number], b: [number, number, number, number]) =>
+        !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
+
+    const pointInRing = (lon: number, lat: number, ring: Ring): boolean => {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const xi = ring[i][0], yi = ring[i][1];
+            const xj = ring[j][0], yj = ring[j][1];
+            const intersect = ((yi > lat) !== (yj > lat)) && (lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi);
+            if (intersect) inside = !inside;
         }
-        return true;
+        return inside;
+    };
+
+    const segmentsIntersect = (p1: [number, number], p2: [number, number], p3: [number, number], p4: [number, number]): boolean => {
+        const ccw = (a: [number, number], b: [number, number], c: [number, number]) =>
+            (c[1] - a[1]) * (b[0] - a[0]) > (b[1] - a[1]) * (c[0] - a[0]);
+        return ccw(p1, p3, p4) !== ccw(p2, p3, p4) && ccw(p1, p2, p3) !== ccw(p1, p2, p4);
+    };
+
+    const ringsOverlap = (ringA: Ring, ringB: Ring): boolean => {
+        const boxA = getRingBoundingBox(ringA);
+        const boxB = getRingBoundingBox(ringB);
+        if (!boxesOverlap(boxA, boxB)) return false;
+
+        // Check if any vertex of A is inside B (sample every step if huge OSM polygon for speed)
+        const stepA = Math.max(1, Math.floor(ringA.length / 250));
+        for (let i = 0; i < ringA.length; i += stepA) {
+            if (pointInRing(ringA[i][0], ringA[i][1], ringB)) return true;
+        }
+        const stepB = Math.max(1, Math.floor(ringB.length / 250));
+        for (let i = 0; i < ringB.length; i += stepB) {
+            if (pointInRing(ringB[i][0], ringB[i][1], ringA)) return true;
+        }
+
+        // Check edge intersections (subsampled for huge OSM rings)
+        for (let i = 0; i < ringA.length - 1; i += stepA) {
+            const a1 = ringA[i];
+            const a2 = ringA[Math.min(i + stepA, ringA.length - 1)];
+            for (let j = 0; j < ringB.length - 1; j += stepB) {
+                const b1 = ringB[j];
+                const b2 = ringB[Math.min(j + stepB, ringB.length - 1)];
+                if (segmentsIntersect(a1, a2, b1, b2)) return true;
+            }
+        }
+        return false;
     };
 
     try {
@@ -444,37 +513,35 @@ export async function runCheckBoundaryOverlap(params: { communityId: string; geo
         
         const snapshot = await communitiesRef.where('boundary', '!=', null).get();
 
-        if (!geoJson?.geometry?.coordinates) {
-             throw new Error("Invalid GeoJSON provided for checking.");
+        const newRings = extractRings(geoJson);
+        if (newRings.length === 0) {
+            throw new Error("Invalid GeoJSON provided for checking.");
         }
 
-        const newBoundaryBox = getBoundingBox(geoJson.geometry);
-
-        for (const doc of snapshot.docs) {
-            if (doc.id === communityId) {
+        for (const docSnap of snapshot.docs) {
+            if (docSnap.id === communityId) {
                 continue; 
             }
 
-            const data = doc.data();
+            const data = docSnap.data();
             if (data.boundary) {
                 try {
-                    const existingGeoJson = JSON.parse(data.boundary);
-                     if (!existingGeoJson?.geometry?.coordinates) {
-                        continue; 
-                    }
-                    const existingBoundaryBox = getBoundingBox(existingGeoJson.geometry);
-                    
-                    if (doBoundingBoxesOverlap(newBoundaryBox, existingBoundaryBox)) {
+                    const existingGeoJson = typeof data.boundary === 'string' ? JSON.parse(data.boundary) : data.boundary;
+                    const existingRings = extractRings(existingGeoJson);
+                    if (existingRings.length === 0) continue;
+
+                    const hasOverlap = newRings.some((rA) => existingRings.some((rB) => ringsOverlap(rA, rB)));
+                    if (hasOverlap) {
                         return {
                             overlaps: true,
-                            reason: `Boundary may overlap with '${data.name}'.`,
-                            conflictingCommunityId: doc.id,
+                            reason: `Boundary overlaps with '${data.name}'.`,
+                            conflictingCommunityId: docSnap.id,
                             conflictingCommunityName: data.name,
-                            conflictingCommunityGeoJson: data.boundary
+                            conflictingCommunityGeoJson: typeof data.boundary === 'string' ? data.boundary : JSON.stringify(data.boundary),
                         };
                     }
                 } catch (e) {
-                    console.warn(`Could not parse boundary for community ${doc.id}`);
+                    console.warn(`Could not parse boundary for community ${docSnap.id}`);
                 }
             }
         }
@@ -485,6 +552,7 @@ export async function runCheckBoundaryOverlap(params: { communityId: string; geo
         console.error("Error during boundary overlap check:", error);
         return {
             overlaps: false,
+            error: true,
             reason: `An error occurred during verification: ${error.message}`
         };
     }
