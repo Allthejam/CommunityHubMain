@@ -42,7 +42,8 @@ import {
     Home,
     AlertCircle,
     Info,
-    RotateCcw
+    RotateCcw,
+    X
 } from 'lucide-react';
 
 
@@ -71,9 +72,11 @@ export default function CommunitiesDiscoveryPage() {
     const [showCommunityBoundaries, setShowCommunityBoundaries] = useState<boolean>(true);
     const [showRegionalNetworks, setShowRegionalNetworks] = useState<boolean>(true);
 
-    // GPS & Manual Location State
+    // Your True Location State (ONLY set by Registered Home Community or Live GPS — never by searching)
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [locationLabel, setLocationLabel] = useState<string>('United Kingdom (National Overview)');
+    const [mapFocus, setMapFocus] = useState<{ lat: number; lng: number; zoom?: number; label?: string; seq: number } | null>(null);
+    const [searchedAreaCenter, setSearchedAreaCenter] = useState<{ lat: number; lng: number; label: string } | null>(null);
     const [customLocationQuery, setCustomLocationQuery] = useState('');
     const [isLocating, setIsLocating] = useState(false);
     const [isSearchingLocation, setIsSearchingLocation] = useState(false);
@@ -116,6 +119,11 @@ export default function CommunitiesDiscoveryPage() {
         setSelectedTargetCommunityId(communityId);
         if (communityId !== 'all') {
             setSelectedCommunityId(communityId);
+            const target = communities.find(c => c.id === communityId);
+            const coords = target?.centroid || (target?.boundary ? getCentroidFromGeoJson(target.boundary) : null);
+            if (coords) {
+                setMapFocus({ lat: coords.lat, lng: coords.lng, zoom: 12, seq: Date.now() });
+            }
         }
     };
 
@@ -207,10 +215,11 @@ export default function CommunitiesDiscoveryPage() {
         return () => unsub();
     }, [db, user?.uid]);
 
-    // Center Map on User's Registered Home Community
+    // Set User's True Location to Registered Home Community & center map
     const setRegisteredCommunityAsCenter = (
         commList: PublicCommunityData[] = communities,
-        profileData: any = fetchedUserProfile
+        profileData: any = fetchedUserProfile,
+        silent: boolean = false
     ): boolean => {
         const homeCommId = profileData?.primaryHomeCommunityId || profileData?.homeCommunityId || profileData?.communityId || (user as any)?.communityId;
         
@@ -227,8 +236,12 @@ export default function CommunitiesDiscoveryPage() {
             if (coords) {
                 setUserLocation(coords);
                 setLocationLabel(`Registered Community (${homeComm.name})`);
+                setSearchedAreaCenter(null);
+                setMapFocus({ lat: coords.lat, lng: coords.lng, zoom: 10, seq: Date.now() });
                 setSelectedCommunityId(homeComm.id);
-                toast({ title: "Registered Community Set", description: `Map centered on your registered home community: ${homeComm.name}` });
+                if (!silent) {
+                    toast({ title: "Your Location Restored", description: `Your location is set to your registered community: ${homeComm.name}` });
+                }
                 return true;
             }
         } else if (commList.length > 0) {
@@ -241,6 +254,8 @@ export default function CommunitiesDiscoveryPage() {
             if (coords) {
                 setUserLocation(coords);
                 setLocationLabel(`Overview (${defaultComm.name})`);
+                setSearchedAreaCenter(null);
+                setMapFocus({ lat: coords.lat, lng: coords.lng, zoom: 9, seq: Date.now() });
                 setSelectedCommunityId(defaultComm.id);
                 return true;
             }
@@ -248,14 +263,15 @@ export default function CommunitiesDiscoveryPage() {
         return false;
     };
 
-    // Default to user's registered community when communities or user profile loads
+    // Default to user's registered community when communities or user profile first loads
     useEffect(() => {
+        if (searchedAreaCenter || searchQuery.trim()) return;
         if (communities.length > 0) {
-            setRegisteredCommunityAsCenter(communities, fetchedUserProfile);
+            setRegisteredCommunityAsCenter(communities, fetchedUserProfile, true);
         }
     }, [communities, fetchedUserProfile]);
 
-    // Get Live Device GPS / Wi-Fi Geolocation
+    // Get Live Device GPS / Wi-Fi Geolocation (updates Your Location without touching community search)
     const requestGpsLocation = () => {
         if (!navigator.geolocation) {
             toast({ title: "Not Supported", description: "Geolocation is not supported by your browser." });
@@ -264,17 +280,20 @@ export default function CommunitiesDiscoveryPage() {
         setIsLocating(true);
         navigator.geolocation.getCurrentPosition(
             (pos) => {
-                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                setUserLocation(coords);
                 const isCoarseEstimate = typeof pos.coords.accuracy === 'number' && pos.coords.accuracy > 5000;
                 const accuracyMiles = typeof pos.coords.accuracy === 'number' ? Math.max(1, Math.round(pos.coords.accuracy / 1609.34)) : null;
                 setLocationLabel(isCoarseEstimate ? 'Approximate Wi-Fi / ISP Location' : 'Your Live GPS Location');
+                setSearchedAreaCenter(null);
+                setMapFocus({ lat: coords.lat, lng: coords.lng, zoom: 11, seq: Date.now() });
                 setIsLocating(false);
                 setLocationDenied(false);
                 toast({
                     title: isCoarseEstimate ? "Approximate Location Found" : "Live GPS Location Found",
                     description: isCoarseEstimate && accuracyMiles
-                        ? `Centered using Wi-Fi/ISP estimate (~${accuracyMiles} mi accuracy). Use mobile GPS or town/postcode search for exact results.`
-                        : "Map centered on your live device location."
+                        ? `Using Wi-Fi/ISP estimate (~${accuracyMiles} mi accuracy). On desktop, click "Registered Community" to lock your location to your home hub.`
+                        : "Your location pin is now locked to your live GPS coordinates."
                 });
             },
             (err) => {
@@ -282,40 +301,86 @@ export default function CommunitiesDiscoveryPage() {
                 toast({
                     title: "Location Unavailable",
                     description: err.code === 1
-                        ? "Location permission was denied. Please allow location access or search your town/postcode."
-                        : "Could not get your GPS fix in time. Try again or search your town/postcode.",
+                        ? "Location permission was denied. Using your registered home community instead."
+                        : "Could not get a GPS fix in time. Using your registered home community instead.",
                     variant: "destructive"
                 });
                 setIsLocating(false);
                 setLocationDenied(true);
-                setRegisteredCommunityAsCenter(communities);
+                setRegisteredCommunityAsCenter(communities, fetchedUserProfile, true);
             },
             { enableHighAccuracy: true, timeout: 10000 }
         );
     };
 
-    // Handle Manual Location Search (e.g. "London", "Edinburgh", "Manchester")
-    const handleManualLocationSearch = async (queryText?: string) => {
-        const term = (queryText || customLocationQuery).trim();
-        if (!term) return;
+    const handleClearCommunitySearch = () => {
+        setCustomLocationQuery('');
+        setSearchQuery('');
+        setSearchedAreaCenter(null);
+        if (userLocation) {
+            setMapFocus({ lat: userLocation.lat, lng: userLocation.lng, zoom: 10, seq: Date.now() });
+        }
+    };
 
+    // Search for a Community, Town, or Postcode WITHOUT resetting or moving the user's location
+    const handleCommunityOrAreaSearch = async (queryText?: string) => {
+        const term = (queryText ?? customLocationQuery).trim();
+        if (!term) {
+            handleClearCommunitySearch();
+            return;
+        }
+
+        const q = term.toLowerCase();
+
+        // 1. Check registered communities by name first (exact -> startsWith -> includes)
+        const exactMatch = processedCommunities.find(c => c.name.toLowerCase() === q);
+        const prefixMatch = processedCommunities.find(c => c.name.toLowerCase().startsWith(q));
+        const partialMatch = processedCommunities.find(c => c.name.toLowerCase().includes(q));
+        const bestCommMatch = exactMatch || prefixMatch || partialMatch;
+
+        if (bestCommMatch) {
+            setSearchQuery(term);
+            setSearchedAreaCenter(null);
+            setSelectedCommunityId(bestCommMatch.id);
+
+            const coords = bestCommMatch.centroid || (bestCommMatch.boundary ? getCentroidFromGeoJson(bestCommMatch.boundary) : null);
+            if (coords) {
+                setMapFocus({ lat: coords.lat, lng: coords.lng, zoom: 12, seq: Date.now() });
+                toast({
+                    title: "Community Found",
+                    description: `Viewing ${bestCommMatch.name} on the map. Your location remains locked.`
+                });
+                return;
+            }
+        }
+
+        // 2. Otherwise geocode town / postcode / region to pan map & show nearby communities (without altering userLocation!)
         setIsSearchingLocation(true);
         try {
-            const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(term + ', UK')}`);
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=gb&q=${encodeURIComponent(term)}`);
             const data = await response.json();
 
             if (data && data.length > 0) {
                 const lat = parseFloat(data[0].lat);
                 const lng = parseFloat(data[0].lon);
-                setUserLocation({ lat, lng });
-                setLocationLabel(data[0].display_name.split(',')[0] || term);
-                setCustomLocationQuery('');
-                toast({ title: "Location Set", description: `Map centered on ${data[0].display_name.split(',')[0] || term}` });
-            } else {
-                toast({ title: "Location Not Found", description: `Could not find "${term}". Please try a town name or postcode.`, variant: "destructive" });
+                const areaName = data[0].display_name.split(',')[0] || term;
+                // Clear name-only filter so all communities near this postcode/town appear
+                setSearchQuery('');
+                setSearchedAreaCenter({ lat, lng, label: areaName });
+                setMapFocus({ lat, lng, zoom: 11, label: areaName, seq: Date.now() });
+                toast({
+                    title: `Exploring ${areaName}`,
+                    description: `Showing communities near ${areaName}. Your personal location was not changed.`
+                });
+            } else if (!bestCommMatch) {
+                toast({
+                    title: "No Communities or Postcode Found",
+                    description: `Could not find "${term}". Try a community name, town, or UK postcode.`,
+                    variant: "destructive"
+                });
             }
         } catch (error) {
-            toast({ title: "Search Error", description: "Failed to search location. Please try again.", variant: "destructive" });
+            toast({ title: "Search Error", description: "Failed to search area. Please try again.", variant: "destructive" });
         } finally {
             setIsSearchingLocation(false);
         }
@@ -501,21 +566,34 @@ export default function CommunitiesDiscoveryPage() {
             if (statusFilter === 'active' && (c.leaderCount || 0) === 0 && c.status !== 'active') return false;
             if (statusFilter === 'no-leader' && (c.leaderCount || 0) > 0) return false;
 
-            // Distance Radius Filter
-            if (enableRadiusFilter && userLocation) {
-                if (c.distance === undefined || c.distance > maxDistanceMiles) {
+            // Distance Radius Filter:
+            // - Bypassed when user explicitly types a community search query or selects a specific community
+            // - Measured around searchedAreaCenter if user searched a postcode/town, otherwise around userLocation
+            const isDirectCommunityQuery = searchQuery.trim() !== '' || selectedTargetCommunityId !== 'all';
+            const radiusOrigin = searchedAreaCenter || userLocation;
+            if (enableRadiusFilter && radiusOrigin && !isDirectCommunityQuery) {
+                if (!c.centroid) return false;
+                const distFromOrigin = searchedAreaCenter
+                    ? calculateDistanceMiles(searchedAreaCenter.lat, searchedAreaCenter.lng, c.centroid.lat, c.centroid.lng)
+                    : c.distance;
+                if (distFromOrigin === undefined || distFromOrigin > maxDistanceMiles) {
                     return false;
                 }
             }
 
             return true;
         }).sort((a, b) => {
+            if (searchedAreaCenter && a.centroid && b.centroid) {
+                const distA = calculateDistanceMiles(searchedAreaCenter.lat, searchedAreaCenter.lng, a.centroid.lat, a.centroid.lng);
+                const distB = calculateDistanceMiles(searchedAreaCenter.lat, searchedAreaCenter.lng, b.centroid.lat, b.centroid.lng);
+                return distA - distB;
+            }
             if (a.distance !== undefined && b.distance !== undefined) {
                 return a.distance - b.distance;
             }
             return a.name.localeCompare(b.name);
         });
-    }, [processedCommunities, searchQuery, selectedCountry, selectedState, selectedRegion, selectedTargetCommunityId, statusFilter, enableRadiusFilter, maxDistanceMiles, userLocation]);
+    }, [processedCommunities, searchQuery, selectedCountry, selectedState, selectedRegion, selectedTargetCommunityId, statusFilter, enableRadiusFilter, maxDistanceMiles, userLocation, searchedAreaCenter]);
 
     // Switch Community Handler
     const handleSwitchCommunity = async (commId: string, commName: string) => {
@@ -553,6 +631,7 @@ export default function CommunitiesDiscoveryPage() {
     const hasCustomFilters =
         searchQuery.trim() !== '' ||
         customLocationQuery.trim() !== '' ||
+        searchedAreaCenter !== null ||
         selectedCountry !== 'United Kingdom' ||
         selectedState !== 'all' ||
         selectedRegion !== 'all' ||
@@ -566,6 +645,7 @@ export default function CommunitiesDiscoveryPage() {
     const handleResetFilters = () => {
         setSearchQuery('');
         setCustomLocationQuery('');
+        setSearchedAreaCenter(null);
         setSelectedCountry('United Kingdom');
         setSelectedState('all');
         setSelectedRegion('all');
@@ -576,10 +656,10 @@ export default function CommunitiesDiscoveryPage() {
         setShowCommunityBoundaries(true);
         setShowRegionalNetworks(true);
         setSelectedCommunityId(null);
-        setRegisteredCommunityAsCenter();
+        setRegisteredCommunityAsCenter(communities, fetchedUserProfile, true);
         toast({
             title: 'Filters Reset',
-            description: 'Restored default map filters and centered on your registered community.',
+            description: 'Restored default map filters and returned view to your registered community.',
         });
     };
 
@@ -653,25 +733,44 @@ export default function CommunitiesDiscoveryPage() {
                     </Button>
                 </div>
                 <CardContent className="p-4 sm:p-6 space-y-4">
-                    {/* Location Control Bar & Search Options */}
-                    <div className="p-4 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 dark:from-blue-950/40 dark:to-indigo-950/20 border border-blue-100 dark:border-blue-900/50 rounded-2xl space-y-3">
+                    {/* Your Location Pin Bar + Independent Community / Area Search */}
+                    <div className="p-4 bg-gradient-to-r from-blue-50/80 to-teal-50/50 dark:from-blue-950/40 dark:to-teal-950/20 border border-blue-100 dark:border-blue-900/50 rounded-2xl space-y-3">
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-                            <div className="flex items-center gap-2">
-                                <Navigation className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                                <div>
-                                    <span className="text-muted-foreground block text-[11px]">Active Map Center:</span>
-                                    <strong className="text-blue-950 dark:text-blue-200 text-sm font-bold">{locationLabel}</strong>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <div className="flex items-center gap-2">
+                                    <Navigation className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                                    <div>
+                                        <span className="text-muted-foreground block text-[11px]">Your Location (Locked):</span>
+                                        <strong className="text-blue-950 dark:text-blue-200 text-sm font-bold">{locationLabel}</strong>
+                                    </div>
                                 </div>
+
+                                {(searchedAreaCenter || searchQuery.trim()) && (
+                                    <Badge className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5 py-1 px-2.5 text-xs font-semibold shadow-xs">
+                                        <Search className="h-3 w-3" />
+                                        <span>
+                                            Exploring: {searchedAreaCenter ? searchedAreaCenter.label : `"${searchQuery.trim()}"`}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={handleClearCommunitySearch}
+                                            className="ml-1 rounded-full hover:bg-white/20 p-0.5 transition-colors"
+                                            title="Clear search and return map view to your location"
+                                        >
+                                            <X className="h-3 w-3" />
+                                        </button>
+                                    </Badge>
+                                )}
                             </div>
 
-                            {/* Location Source Quick Buttons */}
+                            {/* Your Location Source Buttons */}
                             <div className="flex items-center gap-2 w-full sm:w-auto">
                                 <Button 
                                     size="sm" 
                                     variant="outline" 
                                     onClick={() => setRegisteredCommunityAsCenter()}
                                     className="h-8 text-xs font-semibold gap-1.5 bg-background shadow-xs hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/50 border-emerald-200"
-                                    title="Center map on your registered home community"
+                                    title="Set your location to your registered home community"
                                 >
                                     <Home className="h-3.5 w-3.5 text-emerald-600" />
                                     <span>Registered Community</span>
@@ -684,10 +783,10 @@ export default function CommunitiesDiscoveryPage() {
                                         onClick={requestGpsLocation} 
                                         disabled={isLocating}
                                         className="h-8 text-xs font-semibold gap-1.5 bg-background shadow-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/50"
-                                        title="Use live device GPS or Wi-Fi triangulation"
+                                        title="Set your location from live device GPS"
                                     >
                                         {isLocating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5 text-blue-600" />}
-                                        <span>Live GPS / Wi-Fi</span>
+                                        <span>Live GPS</span>
                                     </Button>
 
                                     <TooltipProvider>
@@ -700,13 +799,10 @@ export default function CommunitiesDiscoveryPage() {
                                             <TooltipContent className="max-w-xs text-xs p-3 space-y-1.5 bg-slate-900 text-slate-100 border-slate-700 shadow-xl">
                                                 <p className="font-bold text-amber-300 flex items-center gap-1.5">
                                                     <AlertCircle className="h-3.5 w-3.5" />
-                                                    Wi-Fi Location Accuracy Note
+                                                    Desktop Wi-Fi vs Mobile GPS
                                                 </p>
                                                 <p className="leading-relaxed">
-                                                    Wi-Fi connections rely on internet provider IP routing, which can place your location at a regional data hub <strong>hundreds of miles away</strong> (e.g. Blackpool instead of Scotland).
-                                                </p>
-                                                <p className="text-[11px] text-slate-300 pt-1.5 border-t border-slate-800">
-                                                    For exact results on desktop/Wi-Fi, please type your town or postcode below.
+                                                    Desktop Wi-Fi connections rely on ISP routing hubs which can place you hundreds of miles away. Use <strong>Registered Community</strong> on desktop, or <strong>Live GPS</strong> when travelling on mobile.
                                                 </p>
                                             </TooltipContent>
                                         </Tooltip>
@@ -715,37 +811,46 @@ export default function CommunitiesDiscoveryPage() {
                             </div>
                         </div>
 
-                        {/* Address / Postcode / Town Input Search */}
-                        <div className="flex items-center gap-2 pt-1 border-t border-blue-100/80 dark:border-blue-900/40">
+                        {/* Community / Town / Postcode Search (pans map & filters results WITHOUT changing Your Location) */}
+                        <div className="flex items-center gap-2 pt-2 border-t border-blue-100/80 dark:border-blue-900/40">
                             <div className="relative flex-1">
-                                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
                                 <Input
-                                    placeholder="Search by address, postcode, or town (e.g. London, Edinburgh)..."
+                                    placeholder="Search for a community, town, or postcode (e.g. Ullapool, Salford, IV26)..."
                                     value={customLocationQuery}
-                                    onChange={(e) => setCustomLocationQuery(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleManualLocationSearch()}
-                                    className="h-8 text-xs pl-8 bg-background"
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setCustomLocationQuery(val);
+                                        setSearchQuery(val);
+                                        if (!val.trim()) {
+                                            setSearchedAreaCenter(null);
+                                        }
+                                    }}
+                                    onKeyDown={(e) => e.key === 'Enter' && handleCommunityOrAreaSearch()}
+                                    className="h-9 text-xs pl-8 pr-8 bg-background border-teal-200 dark:border-teal-800 focus-visible:ring-teal-500"
                                 />
+                                {customLocationQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={handleClearCommunitySearch}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded-full"
+                                        title="Clear community search"
+                                    >
+                                        <X className="h-3.5 w-3.5" />
+                                    </button>
+                                )}
                             </div>
                             <Button 
                                 size="sm" 
                                 variant="default"
-                                onClick={() => handleManualLocationSearch()}
+                                onClick={() => handleCommunityOrAreaSearch()}
                                 disabled={isSearchingLocation || !customLocationQuery.trim()}
-                                className="h-8 text-xs font-semibold shrink-0"
+                                className="h-9 text-xs font-semibold shrink-0 bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
                             >
-                                {isSearchingLocation ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Search Address / Postcode"}
+                                {isSearchingLocation ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+                                <span>Search Communities</span>
                             </Button>
                         </div>
-
-                        {/* Wi-Fi vs Mobile GPS Accuracy Notice Banner */}
-                        <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 leading-normal">
-                            <AlertCircle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                            <span>
-                                <strong>Wi-Fi Accuracy Notice:</strong> Wi-Fi geolocation uses your ISP's internet routing hub (which can place you 100s of miles away, e.g. Blackpool). For exact location, use mobile device GPS or type your town/postcode above.
-                            </span>
-                        </div>
-
                     </div>
 
                     {/* Cascading Location Filter Toolbar (Country -> Constituent -> Region -> Community) */}
@@ -841,7 +946,7 @@ export default function CommunitiesDiscoveryPage() {
                                 onCheckedChange={(checked) => setEnableRadiusFilter(!!checked)} 
                             />
                             <Label htmlFor="radius-filter" className="text-xs cursor-pointer font-medium">
-                                Filter list by distance radius from {locationLabel.split(',')[0]}
+                                Filter list by distance radius from {searchedAreaCenter ? `searched area (${searchedAreaCenter.label})` : locationLabel.split(',')[0]}
                             </Label>
                         </div>
 
@@ -907,6 +1012,7 @@ export default function CommunitiesDiscoveryPage() {
                         showCommunityBoundaries={showCommunityBoundaries}
                         showRegionalNetworks={showRegionalNetworks}
                         userLocation={userLocation}
+                        mapFocus={mapFocus}
                         selectedCommunityId={selectedCommunityId}
                         onSelectCommunity={(id) => setSelectedCommunityId(id)}
                         onRequestGpsLocation={requestGpsLocation}
@@ -942,12 +1048,7 @@ export default function CommunitiesDiscoveryPage() {
                                 <Button 
                                     variant="outline" 
                                     size="sm" 
-                                    onClick={() => {
-                                        setSearchQuery('');
-                                        setSelectedRegion('all');
-                                        setStatusFilter('all');
-                                        setMaxDistanceMiles(60);
-                                    }}
+                                    onClick={handleResetFilters}
                                 >
                                     Reset Filters
                                 </Button>

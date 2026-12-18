@@ -19,6 +19,7 @@ interface CommunitiesMapViewProps {
     showCommunityBoundaries?: boolean;
     showRegionalNetworks?: boolean;
     userLocation: { lat: number; lng: number } | null;
+    mapFocus?: { lat: number; lng: number; zoom?: number; label?: string; seq?: number } | null;
     selectedCommunityId: string | null;
     onSelectCommunity: (id: string) => void;
     onRequestGpsLocation?: () => void;
@@ -76,6 +77,7 @@ export default function CommunitiesMapView({
     showCommunityBoundaries = true,
     showRegionalNetworks = true,
     userLocation,
+    mapFocus = null,
     selectedCommunityId,
     onSelectCommunity,
     onRequestGpsLocation,
@@ -138,7 +140,7 @@ export default function CommunitiesMapView({
             markersLayerRef.current?.clearLayers();
             markersMapRef.current.clear();
 
-            // Render User's Live Location Pulse Pin if available
+            // Render User's True Location Pulse Pin if available (never overwritten by community search)
             if (userLocation) {
                 const userIcon = L.divIcon({
                     className: 'custom-user-marker',
@@ -152,8 +154,25 @@ export default function CommunitiesMapView({
                     iconAnchor: [12, 12]
                 });
                 const userMarker = L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
-                    .bindPopup('<div style="font-weight: 700; color: #1e3a8a;">📍 You Are Here</div><div style="font-size: 11px; color: #475569;">Your current GPS location</div>');
+                    .bindPopup('<div style="font-weight: 700; color: #1e3a8a;">📍 Your Location</div><div style="font-size: 11px; color: #475569;">Your registered hub or live GPS position</div>');
                 markersLayerRef.current?.addLayer(userMarker);
+            }
+
+            // Render Searched Area / Postcode Target Marker if user searched an external town/postcode
+            if (mapFocus?.label) {
+                const searchIcon = L.divIcon({
+                    className: 'custom-search-marker',
+                    html: `
+                        <div style="background-color: #0d9488; width: 28px; height: 28px; border-radius: 50%; border: 3px solid white; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,0.35);">
+                            <div style="width: 8px; height: 8px; background: white; border-radius: 50%;"></div>
+                        </div>
+                    `,
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+                const searchMarker = L.marker([mapFocus.lat, mapFocus.lng], { icon: searchIcon })
+                    .bindPopup(`<div style="font-weight: 700; color: #0f766e;">🔎 Searched Area</div><div style="font-size: 12px; color: #334155;">${mapFocus.label}</div>`);
+                markersLayerRef.current?.addLayer(searchMarker);
             }
 
             // 1. Render Community Pins & Boundaries if enabled
@@ -293,7 +312,13 @@ export default function CommunitiesMapView({
         };
 
         updateMarkers();
-    }, [isMapReady, communities, allCommunities, regionalNetworks, showCommunityBoundaries, showRegionalNetworks, userLocation]);
+    }, [isMapReady, communities, allCommunities, regionalNetworks, showCommunityBoundaries, showRegionalNetworks, userLocation, mapFocus]);
+
+    // Pan / Fly Map Camera whenever mapFocus updates (independent of userLocation)
+    useEffect(() => {
+        if (!isMapReady || !mapInstanceRef.current || !mapFocus) return;
+        mapInstanceRef.current.flyTo([mapFocus.lat, mapFocus.lng], mapFocus.zoom ?? 11, { duration: 1 });
+    }, [isMapReady, mapFocus?.lat, mapFocus?.lng, mapFocus?.zoom, mapFocus?.seq]);
 
     // Handle selection from list
     useEffect(() => {
@@ -303,8 +328,15 @@ export default function CommunitiesMapView({
             const latLng = targetMarker.getLatLng();
             mapInstanceRef.current.flyTo(latLng, 12, { duration: 1 });
             targetMarker.openPopup();
+            return;
         }
-    }, [selectedCommunityId]);
+        const source = (allCommunities && allCommunities.length > 0) ? allCommunities : communities;
+        const matched = source.find(c => c.id === selectedCommunityId);
+        const coords = matched?.centroid || (matched?.boundary ? getCentroidFromGeoJson(matched.boundary) : null);
+        if (coords) {
+            mapInstanceRef.current.flyTo([coords.lat, coords.lng], 12, { duration: 1 });
+        }
+    }, [selectedCommunityId, communities, allCommunities]);
 
     return (
         <div className="relative w-full h-[550px] md:h-[650px] rounded-2xl overflow-hidden border shadow-sm">
