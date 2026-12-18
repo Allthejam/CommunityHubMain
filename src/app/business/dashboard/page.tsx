@@ -23,6 +23,7 @@ import {
   GalleryHorizontal,
   Percent,
   Info,
+  Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -75,11 +76,23 @@ type CommunityEvent = {
 
 const BusinessCard = ({ business, onSubscribe, onManageBilling }: { business: BusinessListing, onSubscribe: (businessId: string, communityId: string, isStorefront: boolean) => void, onManageBilling: () => void }) => {
     const [isRedirecting, setIsRedirecting] = React.useState<boolean>(false);
+    const { toast } = useToast();
     
     const handleSubscribeClick = async (isStorefront: boolean) => {
         setIsRedirecting(true);
         await onSubscribe(business.id, business.primaryCommunityId, isStorefront);
     }
+
+    const handleCopyPublicLink = () => {
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://my-community-hub.co.uk';
+        const url = `${origin}/businesses/${business.id}`;
+        navigator.clipboard?.writeText(url).then(() => {
+            toast({
+                title: 'Public Website Link Copied!',
+                description: 'Share this Google-searchable High Street link on Facebook, flyers, or business cards.',
+            });
+        }).catch(() => {});
+    };
     
     return (
         <Card className="col-span-1 overflow-hidden">
@@ -117,6 +130,9 @@ const BusinessCard = ({ business, onSubscribe, onManageBilling }: { business: Bu
                         </Link>
                     </Button>
                 </div>
+                <Button type="button" variant="outline" size="sm" className="w-full text-xs border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40" onClick={handleCopyPublicLink}>
+                    <Share2 className="mr-2 h-3.5 w-3.5" /> Copy Public Google Link
+                </Button>
                 {business.status === 'Approved' && (
                     <Button size="sm" className="w-full" onClick={() => handleSubscribeClick(false)} disabled={isRedirecting}>
                         {isRedirecting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CreditCard className="mr-2 h-4 w-4"/>}

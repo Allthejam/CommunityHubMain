@@ -699,12 +699,87 @@ export default function BusinessProfilePage() {
         }
     };
 
+    const storeSettings = (profile as any)?.storeSettings || {};
+    const hasStorefront = Boolean((profile as any)?.storefrontSubscription);
+    const offersLocalDelivery = Boolean(storeSettings.enableLocalDelivery || storeSettings.enableCourierDelivery);
+    const offersNationalShipping = Boolean(storeSettings.enableNationalShipping);
+    const offersCollectionOnly = !offersLocalDelivery && !offersNationalShipping;
+
     return (
         <div className="max-w-6xl mx-auto">
-             <Button variant="ghost" className="mb-4" onClick={() => router.back()}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-            </Button>
+             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+               <Button variant="ghost" onClick={() => router.back()}>
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Back
+               </Button>
+               {hasStorefront && (
+                 <Button asChild size="sm" className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold gap-1.5 shadow-sm">
+                   <Link href={`/shopping/store/${businessId}`}>
+                     <Store className="h-4 w-4" />
+                     Browse Local Shop
+                   </Link>
+                 </Button>
+               )}
+             </div>
+
+             {/* Prominent Local High Street & Community Highlight Banner */}
+             <div className="mb-4 rounded-2xl border-2 border-teal-500/30 bg-gradient-to-r from-slate-900 via-teal-900 to-sky-900 text-white p-4 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-3">
+               <div className="space-y-1.5">
+                 <div className="flex flex-wrap items-center gap-2">
+                   <Badge className="bg-amber-400 hover:bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider gap-1">
+                     <MapPin className="h-3 w-3" />
+                     {primaryCommunityName} High Street
+                   </Badge>
+                   {hasStorefront ? (
+                     offersCollectionOnly ? (
+                       <Badge className="bg-white/15 hover:bg-white/15 text-teal-100 border-white/25 text-[10px] font-bold">
+                         Click &amp; Collect / In-Store Only in {primaryCommunityName}
+                       </Badge>
+                     ) : (
+                       <>
+                         <Badge className="bg-emerald-500/25 hover:bg-emerald-500/25 text-emerald-100 border-emerald-400/40 text-[10px] font-bold">
+                           Click &amp; Collect in {primaryCommunityName}
+                         </Badge>
+                         {offersLocalDelivery && (
+                           <Badge className="bg-sky-500/25 hover:bg-sky-500/25 text-sky-100 border-sky-400/40 text-[10px] font-bold">
+                             Local Delivery Available
+                           </Badge>
+                         )}
+                         {offersNationalShipping && (
+                           <Badge className="bg-indigo-500/25 hover:bg-indigo-500/25 text-indigo-100 border-indigo-400/40 text-[10px] font-bold">
+                             UK Postage Available
+                           </Badge>
+                         )}
+                       </>
+                     )
+                   ) : (
+                     <Badge className="bg-white/15 hover:bg-white/15 text-sky-100 border-white/25 text-[10px] font-bold">
+                       Local {primaryCommunityName} Business &bull; Support Your High Street
+                     </Badge>
+                   )}
+                 </div>
+                 <p className="text-xs sm:text-sm text-sky-100/95 leading-snug">
+                   <strong>{name}</strong> is a proud local business serving <strong>{primaryCommunityName}</strong> on Community Hub.
+                   {hasStorefront && offersCollectionOnly
+                     ? ` Items are available for local collection or in-store visit in ${primaryCommunityName} (no postal delivery).`
+                     : ''}
+                 </p>
+               </div>
+
+               {!user && (
+                 <div className="flex items-center gap-2 shrink-0">
+                   <Button asChild size="sm" variant="outline" className="bg-white/10 border-white/30 text-white hover:bg-white/20 text-xs font-semibold">
+                     <Link href={`/?redirect=${encodeURIComponent(`/businesses/${businessId}`)}`}>Sign In</Link>
+                   </Button>
+                   <Button asChild size="sm" className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-sm">
+                     <Link href={`/signup/personal?redirect=${encodeURIComponent(`/businesses/${businessId}`)}`}>
+                       Join {primaryCommunityName} Free
+                     </Link>
+                   </Button>
+                 </div>
+               )}
+             </div>
+
             <Card className="overflow-hidden">
                 {/* Clean Unobstructed Banner Image */}
                 <div className="w-full h-48 md:h-64 relative bg-muted">

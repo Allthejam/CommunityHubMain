@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useCart } from '@/contexts/cart-context';
 import { useToast } from '@/hooks/use-toast';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -49,6 +49,7 @@ export const ProductDialogContent = ({ product, businessName, business, canAccep
 }) => {
     const { addItem } = useCart();
     const { toast } = useToast();
+    const { user } = useUser();
     const [quantity, setQuantity] = React.useState(1);
     
     const db = useFirestore();
@@ -305,6 +306,20 @@ export const ProductDialogContent = ({ product, businessName, business, canAccep
                       </div>
                     )}
                     
+                    {/* Local Community & Collection / Delivery Highlight */}
+                    {(communityData as any)?.name && (
+                      <div className="rounded-lg border border-teal-300/70 dark:border-teal-800/60 bg-teal-50/60 dark:bg-teal-950/30 px-3 py-2 text-xs text-teal-950 dark:text-teal-100 space-y-0.5">
+                        <p className="font-bold">
+                          📍 Local High Street Store — {(communityData as any).name}
+                        </p>
+                        <p className="text-[11px] text-teal-900/80 dark:text-teal-200/80">
+                          {business?.storeSettings?.enableLocalDelivery || business?.storeSettings?.enableCourierDelivery || business?.storeSettings?.enableNationalShipping
+                            ? 'Local collection & delivery options available at checkout.'
+                            : `In-store Click & Collect in ${(communityData as any).name} (no postal delivery).`}
+                        </p>
+                      </div>
+                    )}
+
                     {isUnavailableForPurchase ? (
                         <div className="pt-4 space-y-2">
                            <Alert className="bg-amber-50 border-amber-200">
@@ -313,6 +328,30 @@ export const ProductDialogContent = ({ product, businessName, business, canAccep
                                     {unavailabilityReason}
                                 </AlertDescription>
                             </Alert>
+                        </div>
+                    ) : !user ? (
+                        <div className="pt-4 space-y-2.5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5">
+                          <div className="flex items-start gap-2 text-xs text-amber-950 dark:text-amber-100">
+                            <Lock className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                            <div>
+                              <p className="font-bold">Sign in or create a free account to buy</p>
+                              <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 mt-0.5">
+                                Join Community Hub free to shop from <strong>{businessName}</strong> and support {(communityData as any)?.name ? `${(communityData as any).name}'s` : 'your local'} high street.
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <Button asChild size="sm" className="flex-1 bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold text-xs">
+                              <Link href={`/signup/personal?redirect=${encodeURIComponent(business?.id ? `/shopping/store/${business.id}` : '/shopping')}`}>
+                                Create Free Account
+                              </Link>
+                            </Button>
+                            <Button asChild size="sm" variant="outline" className="flex-1 text-xs font-semibold">
+                              <Link href={`/?redirect=${encodeURIComponent(business?.id ? `/shopping/store/${business.id}` : '/shopping')}`}>
+                                Sign In
+                              </Link>
+                            </Button>
+                          </div>
                         </div>
                     ) : (
                         <div className="flex items-center gap-2 pt-4">
