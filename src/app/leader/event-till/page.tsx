@@ -77,7 +77,7 @@ export default function LeaderEventTillPage() {
 
   const impersonating = (userProfile as any)?.impersonating;
   const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
-  const communityId = visitedId || impersonating?.communityId || userProfile?.communityId || '';
+  const communityId = visitedId || impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId || '';
   const communityRoleData = communityId ? userProfile?.communityRoles?.[communityId] : null;
   const permissions =
     impersonating?.communityId === communityId

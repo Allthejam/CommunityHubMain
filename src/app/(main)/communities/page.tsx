@@ -41,7 +41,8 @@ import {
     Navigation,
     Home,
     AlertCircle,
-    Info
+    Info,
+    RotateCcw
 } from 'lucide-react';
 
 
@@ -211,7 +212,7 @@ export default function CommunitiesDiscoveryPage() {
         commList: PublicCommunityData[] = communities,
         profileData: any = fetchedUserProfile
     ): boolean => {
-        const homeCommId = profileData?.communityId || profileData?.homeCommunityId || (user as any)?.communityId;
+        const homeCommId = profileData?.primaryHomeCommunityId || profileData?.homeCommunityId || profileData?.communityId || (user as any)?.communityId;
         
         let homeComm: PublicCommunityData | undefined = undefined;
         if (homeCommId) {
@@ -549,39 +550,108 @@ export default function CommunitiesDiscoveryPage() {
     const activeCount = useMemo(() => communities.filter(c => c.status === 'active' || (c.leaderCount || 0) > 0).length, [communities]);
     const noLeaderCount = useMemo(() => communities.filter(c => (c.leaderCount || 0) === 0).length, [communities]);
 
-    return (
-        <div className="container mx-auto px-4 py-8 space-y-8 max-w-7xl">
-            {/* Header Section */}
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-6">
-                <div>
-                    <h1 className="text-3xl font-bold font-headline flex items-center gap-2">
-                        <Compass className="h-8 w-8 text-primary" />
-                        Explore Communities
-                    </h1>
-                    <p className="text-muted-foreground text-sm mt-1">
-                        Find local digital town squares near you, join active communities, or become the leader of your area.
-                    </p>
-                </div>
+    const hasCustomFilters =
+        searchQuery.trim() !== '' ||
+        customLocationQuery.trim() !== '' ||
+        selectedCountry !== 'United Kingdom' ||
+        selectedState !== 'all' ||
+        selectedRegion !== 'all' ||
+        selectedTargetCommunityId !== 'all' ||
+        statusFilter !== 'all' ||
+        !enableRadiusFilter ||
+        maxDistanceMiles !== 25 ||
+        !showCommunityBoundaries ||
+        !showRegionalNetworks;
 
-                {/* Stats Bar */}
-                <div className="flex flex-wrap gap-2 text-xs font-medium">
-                    <Badge variant="outline" className="px-3 py-1.5 bg-card">
-                        <Building2 className="h-3.5 w-3.5 mr-1.5 text-primary" />
-                        {communities.length} Communities
-                    </Badge>
-                    <Badge variant="outline" className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 inline-block"></span>
-                        {activeCount} Active
-                    </Badge>
-                    <Badge variant="outline" className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200">
-                        <Crown className="h-3.5 w-3.5 mr-1.5 text-amber-500" />
-                        {noLeaderCount} Leader Needed
-                    </Badge>
+    const handleResetFilters = () => {
+        setSearchQuery('');
+        setCustomLocationQuery('');
+        setSelectedCountry('United Kingdom');
+        setSelectedState('all');
+        setSelectedRegion('all');
+        setSelectedTargetCommunityId('all');
+        setStatusFilter('all');
+        setEnableRadiusFilter(true);
+        setMaxDistanceMiles(25);
+        setShowCommunityBoundaries(true);
+        setShowRegionalNetworks(true);
+        setSelectedCommunityId(null);
+        setRegisteredCommunityAsCenter();
+        toast({
+            title: 'Filters Reset',
+            description: 'Restored default map filters and centered on your registered community.',
+        });
+    };
+
+    return (
+        <div className="container mx-auto px-4 py-6 sm:py-8 space-y-6 max-w-7xl">
+            {/* Vibrant Gradient Hero Section */}
+            <div className="rounded-3xl overflow-hidden border-2 border-teal-400/40 dark:border-teal-700/50 shadow-lg bg-gradient-to-r from-slate-900 via-teal-800 to-sky-700 text-white p-6 sm:p-8">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+                    <div className="space-y-2 max-w-2xl">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <Badge className="bg-white/15 hover:bg-white/15 text-teal-100 border-white/25 text-[10px] font-bold uppercase tracking-wider gap-1">
+                                <Sparkles className="h-3 w-3 text-amber-300" />
+                                Interactive Geofenced Map
+                            </Badge>
+                        </div>
+                        <h1 className="text-2xl sm:text-3xl font-black font-headline flex items-center gap-2.5 tracking-tight">
+                            <div className="p-2 rounded-xl bg-white/15 border border-white/25 shadow-inner">
+                                <Compass className="h-6 w-6 text-teal-200" />
+                            </div>
+                            Explore Communities
+                        </h1>
+                        <p className="text-sky-100/90 text-xs sm:text-sm leading-relaxed">
+                            Find local digital town squares near you, explore mapped community boundaries, visit neighbouring hubs, or claim leadership of an available area.
+                        </p>
+                    </div>
+
+                    {/* Colourful Stats Pills */}
+                    <div className="flex flex-wrap gap-2 text-xs font-bold">
+                        <Badge className="px-3 py-1.5 bg-white/15 hover:bg-white/20 text-white border border-white/25 shadow-xs">
+                            <Building2 className="h-3.5 w-3.5 mr-1.5 text-sky-200" />
+                            {communities.length} Communities
+                        </Badge>
+                        <Badge className="px-3 py-1.5 bg-emerald-500/25 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-300/40 shadow-xs">
+                            <span className="w-2 h-2 rounded-full bg-emerald-400 mr-1.5 inline-block animate-pulse"></span>
+                            {activeCount} Active
+                        </Badge>
+                        <Badge className="px-3 py-1.5 bg-amber-400/25 hover:bg-amber-400/30 text-amber-100 border border-amber-300/40 shadow-xs">
+                            <Crown className="h-3.5 w-3.5 mr-1.5 text-amber-300" />
+                            {noLeaderCount} Leader Needed
+                        </Badge>
+                    </div>
                 </div>
             </div>
 
-            {/* Filter Toolbar */}
-            <Card className="border shadow-sm bg-card/60 backdrop-blur-md">
+            {/* Colourful Filter Toolbar with Reset Filters Tab */}
+            <Card className="border-t-4 border-t-teal-600 shadow-md bg-gradient-to-b from-teal-50/35 via-card to-card dark:from-teal-950/20 overflow-hidden">
+                <div className="px-4 sm:px-6 py-3 border-b bg-gradient-to-r from-teal-500/10 via-sky-500/10 to-indigo-500/10 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-teal-600 text-white shadow-xs">
+                            <Filter className="h-3.5 w-3.5" />
+                        </div>
+                        <span className="text-sm font-bold text-foreground">Map &amp; Region Filters</span>
+                        <Badge variant="outline" className="bg-background/80 text-[11px] font-semibold border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200">
+                            Showing {filteredCommunities.length} of {communities.length}
+                        </Badge>
+                    </div>
+
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={hasCustomFilters ? 'default' : 'outline'}
+                        onClick={handleResetFilters}
+                        className={
+                            hasCustomFilters
+                                ? 'h-8 text-xs font-bold gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 shadow-xs'
+                                : 'h-8 text-xs font-semibold gap-1.5 border-teal-300 dark:border-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40'
+                        }
+                    >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reset Filters
+                    </Button>
+                </div>
                 <CardContent className="p-4 sm:p-6 space-y-4">
                     {/* Location Control Bar & Search Options */}
                     <div className="p-4 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 dark:from-blue-950/40 dark:to-indigo-950/20 border border-blue-100 dark:border-blue-900/50 rounded-2xl space-y-3">

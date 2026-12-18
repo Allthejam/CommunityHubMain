@@ -111,7 +111,7 @@ const CommunityBoundaryMap: React.FC<CommunityBoundaryMapProps> = ({
     const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
     const { data: userProfile } = useDoc(userProfileRef);
     const visitedSessionCommunityId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
-    const communityId = propCommunityId || visitedSessionCommunityId || (userProfile as any)?.impersonating?.communityId || userProfile?.communityId;
+    const communityId = propCommunityId || visitedSessionCommunityId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId;
     
     const communityRef = useMemoFirebase(() => (communityId ? doc(db, 'communities', communityId) : null), [communityId, db]);
     const { data: communityData } = useDoc(communityRef);

@@ -560,7 +560,7 @@ export default function LeaderPetitionsPage() {
   const userDocRef = useMemoFirebase(() => ((user && db) ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile } = useDoc(userDocRef);
   const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
-  const communityId = visitedId || (userProfile as any)?.impersonating?.communityId || userProfile?.communityId;
+  const communityId = visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId;
 
   const petitionsQuery = useMemoFirebase(
     () => (db && communityId) ? query(collection(db, 'communities', communityId, 'petitions'), orderBy('createdAt', 'desc')) : null,

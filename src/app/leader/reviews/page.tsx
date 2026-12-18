@@ -126,7 +126,7 @@ export default function LeaderReviewsPage() {
     const visitedSessionName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
     const communityId = isDemo
         ? '9ayHMyZf4SRw2gof1AM9'
-        : (visitedSessionId || (userProfile as any)?.impersonating?.communityId || userProfile?.communityId || null);
+        : (visitedSessionId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId || null);
     const communityName =
         (visitedSessionId ? visitedSessionName : null) || (userProfile as any)?.impersonating?.communityName || userProfile?.communityName || (isDemo ? 'Oakridge Demo Community' : '');
 

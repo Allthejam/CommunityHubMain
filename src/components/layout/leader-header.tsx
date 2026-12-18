@@ -306,15 +306,45 @@ export default function LeaderHeader() {
     });
   }, [userProfile, firestore, toast]);
 
-  const isVisiting = useMemo(() => !!(userProfile && userProfile.communityId !== userProfile.homeCommunityId), [userProfile]);
+  const visitedId = isClient && typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+  const homeId = (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId;
+  const isVisiting = Boolean(visitedId && homeId && visitedId !== homeId);
+  const activeHeaderCommId = isVisiting ? visitedId : ((userProfile as any)?.impersonating?.communityId || homeId);
+  const activeHeaderCommRef = useMemoFirebase(
+    () => (activeHeaderCommId && firestore ? doc(firestore, 'communities', activeHeaderCommId) : null),
+    [activeHeaderCommId, firestore]
+  );
+  const { data: activeHeaderCommDoc } = useDoc(activeHeaderCommRef);
+  const activeHeaderCommName =
+    (activeHeaderCommDoc as any)?.name ||
+    (isVisiting && typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null) ||
+    (userProfile as any)?.primaryHomeCommunityName ||
+    (userProfile as any)?.homeCommunityName ||
+    userProfile?.communityName ||
+    '';
 
   return (
-    <header className={cn("sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-card px-4 sm:px-6")}>
+    <header className={cn("sticky top-0 z-30 flex h-auto min-h-16 items-center gap-3 border-b bg-card px-4 sm:px-6 py-2")}>
       {isClient && <MobileNav menuItems={allLeaderMenuItems as any} />}
-      <Link href="/leader/dashboard" className="mr-4 flex items-center gap-2 text-lg font-bold shrink-0">
-        <Logo className="h-8 w-8" />
-        <span className="text-primary hidden sm:inline-block">Leader Panel</span>
-      </Link>
+      <div className="flex items-center gap-2 shrink-0 mr-2 md:flex-col md:items-start md:gap-0.5 xl:flex-row xl:items-center xl:gap-2.5">
+        <Link href="/leader/dashboard" className="flex items-center gap-2 text-lg font-bold shrink-0">
+          <Logo className="h-8 w-8 md:h-7 md:w-7 xl:h-8 xl:w-8" />
+          <span className="text-primary hidden sm:inline-block md:text-base xl:text-lg leading-tight">Leader Panel</span>
+        </Link>
+        {isClient && activeHeaderCommName && (
+          <Badge
+            variant="outline"
+            className={cn(
+              'text-[11px] font-bold px-2 py-0.5 max-w-[155px] xl:max-w-[200px] truncate md:ml-9 xl:ml-0',
+              isVisiting
+                ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200'
+                : 'bg-teal-500/10 border-teal-500/30 text-teal-800 dark:text-teal-200'
+            )}
+          >
+            {activeHeaderCommName}
+          </Badge>
+        )}
+      </div>
 
       <nav className="hidden w-full flex-1 md:flex">
         <div className="flex w-full items-center justify-center gap-1 flex-wrap py-2">

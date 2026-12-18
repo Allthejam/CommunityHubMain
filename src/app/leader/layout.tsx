@@ -7,11 +7,13 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import LeaderHeader from '@/components/layout/leader-header';
 import Footer from '@/components/layout/footer';
-import { Loader2, Compass, ArrowLeft } from 'lucide-react';
+import { Loader2, Compass, ArrowLeft, Crown, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
 import { BackToTopButton } from '@/components/ui/back-to-top-button';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { revertExpiredOrCancelledLeaderAction } from '@/lib/actions/leaderActions';
+import { returnToHomeCommunityAction } from '@/lib/actions/userActions';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LeaderLayout({
@@ -54,23 +56,55 @@ export default function LeaderLayout({
     visitedCommunityId && homeCommunityId && visitedCommunityId !== homeCommunityId
   );
 
-  const visitedCommunityRef = useMemoFirebase(
-    () => (isVisitingAnotherCommunity && visitedCommunityId && db ? doc(db, 'communities', visitedCommunityId) : null),
-    [isVisitingAnotherCommunity, visitedCommunityId, db]
-  );
-  const { data: visitedCommunityDoc } = useDoc(visitedCommunityRef);
-  const visitedCommunityName =
-    (visitedCommunityDoc as any)?.name ||
-    (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null) ||
-    'Visited Community';
+  const activeLeaderCommunityId = isVisitingAnotherCommunity
+    ? visitedCommunityId
+    : ((userProfile as any)?.impersonating?.communityId || homeCommunityId);
 
-  const handleReturnToHomeHub = () => {
+  const activeCommunityRef = useMemoFirebase(
+    () => (activeLeaderCommunityId && db ? doc(db, 'communities', activeLeaderCommunityId) : null),
+    [activeLeaderCommunityId, db]
+  );
+  const { data: activeCommunityDoc } = useDoc(activeCommunityRef);
+
+  const activeCommunityDisplayName = isVisitingAnotherCommunity
+    ? ((activeCommunityDoc as any)?.name ||
+        (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null) ||
+        'Visited Community')
+    : ((activeCommunityDoc as any)?.name ||
+        (userProfile as any)?.impersonating?.communityName ||
+        (userProfile as any)?.primaryHomeCommunityName ||
+        (userProfile as any)?.homeCommunityName ||
+        userProfile?.communityName ||
+        'Home Community');
+
+  // Self-heal if userProfile.communityId in Firestore remained stuck on a previously visited hub after sessionStorage was cleared
+  const healedStuckRef = React.useRef(false);
+  React.useEffect(() => {
+    if (
+      !healedStuckRef.current &&
+      user?.uid &&
+      userProfile &&
+      !visitedCommunityId &&
+      !(userProfile as any)?.impersonating?.communityId &&
+      homeCommunityId &&
+      userProfile.communityId &&
+      userProfile.communityId !== homeCommunityId
+    ) {
+      healedStuckRef.current = true;
+      returnToHomeCommunityAction({ userId: user.uid }).catch(console.error);
+    }
+  }, [user?.uid, userProfile, visitedCommunityId, homeCommunityId]);
+
+  const handleReturnToHomeHub = async () => {
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('visitedCommunityId');
       sessionStorage.removeItem('visitedCommunityName');
       window.dispatchEvent(new Event('community-change'));
     }
     setVisitedCommunityId(null);
+    if (user?.uid) {
+      await returnToHomeCommunityAction({ userId: user.uid }).catch(console.error);
+    }
     router.refresh();
     window.location.reload();
   };
@@ -218,7 +252,7 @@ export default function LeaderLayout({
   return (
     <div className="flex min-h-screen w-full flex-col">
       <LeaderHeader />
-      {isVisitingAnotherCommunity && (
+      {isVisitingAnotherCommunity ? (
         <div className="w-full bg-gradient-to-r from-amber-500 via-amber-500 to-orange-500 text-slate-950 border-b border-amber-600/40 px-4 py-2 shadow-xs">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
             <div className="flex items-center gap-2 font-semibold">
@@ -227,7 +261,7 @@ export default function LeaderLayout({
                 Visiting Back Office
               </Badge>
               <span>
-                You are visiting <strong>{visitedCommunityName}</strong> — all back office tools on this page apply to this community.
+                You are visiting <strong>{activeCommunityDisplayName}</strong> — all back office tools on this page apply to this community.
               </span>
             </div>
             <Button
@@ -239,6 +273,30 @@ export default function LeaderLayout({
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Return to Home Hub
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="w-full bg-gradient-to-r from-slate-900 via-teal-900 to-sky-900 text-white border-b border-teal-700/40 px-4 py-2 shadow-xs">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 font-medium">
+              <Crown className="h-4 w-4 text-amber-400 shrink-0" />
+              <Badge className="bg-teal-500/25 hover:bg-teal-500/25 text-teal-100 border-teal-400/40 text-[10px] font-bold uppercase tracking-wider">
+                Active Back Office
+              </Badge>
+              <span>
+                Managing <strong className="font-black text-white">{activeCommunityDisplayName}</strong>
+              </span>
+            </div>
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs font-semibold bg-white/10 border-white/25 text-white hover:bg-white/20 gap-1.5"
+            >
+              <Link href="/home">
+                Public Hub <ExternalLink className="h-3 w-3" />
+              </Link>
             </Button>
           </div>
         </div>

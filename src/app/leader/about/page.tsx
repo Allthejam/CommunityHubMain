@@ -131,7 +131,7 @@ export default function LeaderAboutPage() {
   const demoPrefix = isDemo ? '/demo' : '';
   const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
   const visitedName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
-  const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+  const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
   const communityDocRef = useMemoFirebase(() => (communityId && db && !isDemo ? doc(db, 'communities', communityId) : null), [communityId, db, isDemo]);
   const { data: communityDocData } = useDoc(communityDocRef);
 

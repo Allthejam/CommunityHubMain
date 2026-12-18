@@ -190,7 +190,7 @@ export default function FinancialsPage() {
 
   const impersonating = (userProfile as any)?.impersonating;
   const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
-  const communityId = visitedId || impersonating?.communityId || userProfile?.communityId;
+  const communityId = visitedId || impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId;
   const communityRef = useMemoFirebase(() => (communityId && db ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityRef);
   

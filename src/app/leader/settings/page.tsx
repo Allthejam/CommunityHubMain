@@ -321,7 +321,7 @@ function PlatformSettingsContent() {
     const demoPrefix = isDemo ? '/demo' : '';
     const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
     const visitedName = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityName') : null;
-    const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
+    const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || (userProfile as any)?.communityId || 'N3SarfGXPLxBI7XcsinX');
   
   const communityRef = useMemoFirebase(() => (communityId && db ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityRef);

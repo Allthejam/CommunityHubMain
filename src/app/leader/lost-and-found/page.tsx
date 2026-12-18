@@ -318,8 +318,7 @@ export default function LeaderLostAndFoundPage() {
 
   const activeCommunityId =
     (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
-    (userProfile as any)?.impersonating?.communityId ||
-    userProfile?.communityId;
+    (userProfile as any)?.impersonating?.communityId || (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || userProfile?.communityId;
 
   React.useEffect(() => {
     if (!activeCommunityId || !db) {
