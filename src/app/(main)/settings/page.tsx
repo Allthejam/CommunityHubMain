@@ -814,10 +814,24 @@ export default function SettingsPage() {
                     Commute List (Ignored Communities)
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Communities on your Commute List won&apos;t send you travel notices until you remove them below.
+                    Your registered home community is always ignored automatically. Any additional communities on your Commute List won&apos;t send travel notices until you remove them below.
                   </p>
                 </div>
               </div>
+
+              {(userProfile as any)?.communityName && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-300/70 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 px-3.5 py-2.5 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-base leading-none">🏠</span>
+                    <span className="font-bold text-foreground truncate">
+                      {(userProfile as any)?.primaryHomeCommunityName || (userProfile as any)?.homeCommunityName || (userProfile as any)?.communityName}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                    Home Hub &bull; Always Ignored
+                  </span>
+                </div>
+              )}
 
               {loadingCommuteList ? (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground py-4">

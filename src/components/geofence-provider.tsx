@@ -23,7 +23,7 @@ export function GeofenceProvider({ children }: { children: React.ReactNode }) {
     return doc(db, 'users', user.uid);
   }, [user, db]);
 
-  const { data: userProfile } = useDoc(userProfileRef);
+  const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
 
   const [currentCommunityId, setCurrentCommunityId] = React.useState<string | null>(null);
   const [localMutedGeofences, setLocalMutedGeofences] = React.useState<string[]>([]);
@@ -84,23 +84,42 @@ export function GeofenceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [userProfile]);
 
-  const isGeofenceEnabled = userProfile?.settings?.geofenceEnabled !== false;
+  // CRITICAL: Do NOT activate GPS geofencing until userProfile has finished loading
+  // (prevents race condition where cached boundaries fire a notice for the user's own home hub before profile loads)
+  const isGeofenceEnabled = Boolean(
+    user && !profileLoading && userProfile && userProfile?.settings?.geofenceEnabled !== false
+  );
   const { enteredCommunity, setEnteredCommunity } = useGeofence(currentCommunityId, isGeofenceEnabled);
   const notifiedIdsRef = React.useRef<Set<string>>(new Set());
 
+  // Collect ALL possible home community IDs for this user so home hub is ALWAYS ignored
+  const homeCommunityIds = React.useMemo(() => {
+    const ids = new Set<string>();
+    if (!userProfile) return ids;
+    const candidates = [
+      (userProfile as any)?.primaryHomeCommunityId,
+      (userProfile as any)?.homeCommunityId,
+      (userProfile as any)?.primaryCommunityId,
+      (userProfile as any)?.communityId,
+    ];
+    candidates.forEach((id) => {
+      if (typeof id === 'string' && id.trim()) ids.add(id.trim());
+    });
+    return ids;
+  }, [userProfile]);
+
   // Determine if the detected entry community has been muted or dismissed
   const isMuted = React.useMemo(() => {
-    if (!enteredCommunity) return true;
+    if (!enteredCommunity || !userProfile || profileLoading) return true;
     
     // CRITICAL: NEVER show boundary entry prompt for the user's own home community
-    const userHomeId = userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId;
-    if (userHomeId && enteredCommunity.id === userHomeId) {
+    if (homeCommunityIds.has(enteredCommunity.id)) {
       return true;
     }
 
     const profileMuted = userProfile?.mutedGeofences || [];
     return profileMuted.includes(enteredCommunity.id) || localMutedGeofences.includes(enteredCommunity.id) || dismissedGeofences.includes(enteredCommunity.id);
-  }, [enteredCommunity, userProfile, localMutedGeofences, dismissedGeofences]);
+  }, [enteredCommunity, userProfile, profileLoading, homeCommunityIds, localMutedGeofences, dismissedGeofences]);
 
   // Trigger a mobile device notification if system notifications are allowed
   React.useEffect(() => {

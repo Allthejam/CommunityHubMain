@@ -18,6 +18,11 @@ import {
   Video,
   X,
   Play,
+  ZoomIn,
+  ZoomOut,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
 } from 'lucide-react'
 import { useUser } from '@/firebase';
 
@@ -77,6 +82,7 @@ export type Post = {
   timestamp: string;
   content: string;
   image?: string | null; // Expect a direct string URL or null
+  images?: string[] | null;
   videoUrl?: string | null;
   likes: number;
   comments: number;
@@ -132,6 +138,22 @@ export default function PostCard({ post, className }: PostCardProps) {
   const { toast } = useToast();
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [isEditing, setIsEditing] = React.useState(false);
+  const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
+  const [isLightboxZoomed, setIsLightboxZoomed] = React.useState(false);
+
+  // Images belonging ONLY to this single post
+  const postImages = React.useMemo<string[]>(() => {
+    const list: string[] = [];
+    if (Array.isArray(post.images)) {
+      post.images.forEach((url) => {
+        if (typeof url === 'string' && url.trim() && !list.includes(url)) list.push(url);
+      });
+    }
+    if (typeof post.image === 'string' && post.image.trim() && !list.includes(post.image)) {
+      list.unshift(post.image);
+    }
+    return list;
+  }, [post.image, post.images]);
   const [editedContent, setEditedContent] = React.useState(post.content);
   const [editedVideoUrl, setEditedVideoUrl] = React.useState(post.videoUrl || '');
   const [isSaving, setIsSaving] = React.useState(false);
@@ -506,15 +528,129 @@ export default function PostCard({ post, className }: PostCardProps) {
                     </div>
                 </DialogContent>
               </Dialog>
-            ) : post.image ? (
-                <div className="relative aspect-video w-full my-2 rounded-lg overflow-hidden">
-                    <Image
-                        src={post.image}
-                        alt="Post image"
-                        fill
-                        className="object-contain bg-white"
-                    />
-                </div>
+            ) : postImages.length > 0 ? (
+                <>
+                  <div className={cn('my-2 grid gap-2', postImages.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+                    {postImages.map((imgUrl, idx) => (
+                      <button
+                        key={`${imgUrl}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setIsLightboxZoomed(false);
+                          setLightboxIndex(idx);
+                        }}
+                        className="group relative aspect-video w-full rounded-lg overflow-hidden border bg-muted/20 cursor-zoom-in text-left focus:outline-none focus:ring-2 focus:ring-primary"
+                        title="Click to enlarge image"
+                      >
+                        <Image
+                          src={imgUrl}
+                          alt={`Post image ${idx + 1}`}
+                          fill
+                          className="object-contain bg-white transition-transform duration-200 group-hover:scale-[1.02]"
+                        />
+                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-950/75 text-white px-2.5 py-1 text-[11px] font-semibold shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                          <ZoomIn className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Enlarge</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Pop-out Image Lightbox scoped strictly to this post */}
+                  <Dialog
+                    open={lightboxIndex !== null}
+                    onOpenChange={(open) => {
+                      if (!open) {
+                        setLightboxIndex(null);
+                        setIsLightboxZoomed(false);
+                      }
+                    }}
+                  >
+                    <DialogContent className="max-w-5xl w-[95vw] p-0 overflow-hidden bg-slate-950 border-slate-800 text-white">
+                      <DialogHeader className="px-4 py-3 border-b border-slate-800 flex flex-row items-center justify-between gap-2 space-y-0">
+                        <DialogTitle className="text-sm font-bold text-slate-100 truncate">
+                          {post.author ? `${post.author}'s Photo` : 'Post Image'}
+                          {postImages.length > 1 && lightboxIndex !== null
+                            ? ` (${lightboxIndex + 1} of ${postImages.length})`
+                            : ''}
+                        </DialogTitle>
+                        <div className="flex items-center gap-1.5 pr-6">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setIsLightboxZoomed((z) => !z)}
+                            className="h-7 px-2.5 text-xs font-semibold gap-1 bg-slate-800 text-white hover:bg-slate-700 border border-slate-700"
+                          >
+                            {isLightboxZoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
+                            {isLightboxZoomed ? 'Fit' : 'Zoom'}
+                          </Button>
+                          {lightboxIndex !== null && postImages[lightboxIndex] && (
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="secondary"
+                              className="h-7 px-2.5 text-xs font-semibold gap-1 bg-slate-800 text-white hover:bg-slate-700 border border-slate-700"
+                            >
+                              <a href={postImages[lightboxIndex]} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Original</span>
+                              </a>
+                            </Button>
+                          )}
+                        </div>
+                      </DialogHeader>
+
+                      <div className="relative flex items-center justify-center bg-black/90 max-h-[82vh] overflow-auto p-3">
+                        {lightboxIndex !== null && postImages[lightboxIndex] && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={postImages[lightboxIndex]}
+                            alt={`Full size post image ${lightboxIndex + 1}`}
+                            onClick={() => setIsLightboxZoomed((z) => !z)}
+                            className={cn(
+                              'rounded-md transition-all duration-200 select-none',
+                              isLightboxZoomed
+                                ? 'w-[165%] max-w-none cursor-zoom-out'
+                                : 'max-h-[76vh] max-w-full w-auto h-auto object-contain cursor-zoom-in'
+                            )}
+                          />
+                        )}
+
+                        {postImages.length > 1 && lightboxIndex !== null && (
+                          <>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="secondary"
+                              onClick={() => {
+                                setIsLightboxZoomed(false);
+                                setLightboxIndex((lightboxIndex - 1 + postImages.length) % postImages.length);
+                              }}
+                              className="absolute left-3 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-slate-900/80 text-white hover:bg-slate-800 border border-slate-700"
+                              aria-label="Previous image"
+                            >
+                              <ChevronLeft className="h-5 w-5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="secondary"
+                              onClick={() => {
+                                setIsLightboxZoomed(false);
+                                setLightboxIndex((lightboxIndex + 1) % postImages.length);
+                              }}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-slate-900/80 text-white hover:bg-slate-800 border border-slate-700"
+                              aria-label="Next image"
+                            >
+                              <ChevronRight className="h-5 w-5" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </>
             ) : null
         )}
 
