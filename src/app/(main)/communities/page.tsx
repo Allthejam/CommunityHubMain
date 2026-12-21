@@ -43,7 +43,8 @@ import {
     AlertCircle,
     Info,
     RotateCcw,
-    X
+    X,
+    Network
 } from 'lucide-react';
 
 
@@ -165,6 +166,8 @@ export default function CommunitiesDiscoveryPage() {
                             memberCount: data.memberCount || 0,
                             boundary: data.boundary || undefined,
                             centroid: data.centroid || undefined,
+                            communityNetworkId: data.communityNetworkId || undefined,
+                            communityNetworkName: data.communityNetworkName || undefined,
                         };
                     });
 
@@ -332,7 +335,30 @@ export default function CommunitiesDiscoveryPage() {
 
         const q = term.toLowerCase();
 
-        // 1. Check registered communities by name first (exact -> startsWith -> includes)
+        // 0. Check named Community Networks first (e.g. "Spey Valley" or "City of Inverness")
+        const networkMatches = processedCommunities.filter(
+            (c) => c.communityNetworkName && c.communityNetworkName.toLowerCase().includes(q)
+        );
+        if (networkMatches.length > 0) {
+            const matchedNetName = networkMatches[0].communityNetworkName!;
+            setSearchQuery(term);
+            setSearchedAreaCenter(null);
+            setSelectedCommunityId(networkMatches[0].id);
+
+            const withCoords = networkMatches.filter((c) => c.centroid);
+            if (withCoords.length > 0) {
+                const avgLat = withCoords.reduce((acc, c) => acc + c.centroid!.lat, 0) / withCoords.length;
+                const avgLng = withCoords.reduce((acc, c) => acc + c.centroid!.lng, 0) / withCoords.length;
+                setMapFocus({ lat: avgLat, lng: avgLng, zoom: 10, seq: Date.now() });
+            }
+            toast({
+                title: `Community Network: ${matchedNetName}`,
+                description: `Showing ${networkMatches.length} linked communities in "${matchedNetName}". Your location remains locked.`,
+            });
+            return;
+        }
+
+        // 1. Check registered communities by name (exact -> startsWith -> includes)
         const exactMatch = processedCommunities.find(c => c.name.toLowerCase() === q);
         const prefixMatch = processedCommunities.find(c => c.name.toLowerCase().startsWith(q));
         const partialMatch = processedCommunities.find(c => c.name.toLowerCase().includes(q));
@@ -553,13 +579,14 @@ export default function CommunitiesDiscoveryPage() {
                 }
             }
 
-            // Text Search
+            // Text Search (matches community name, region, state, OR named Community Network!)
             if (searchQuery.trim()) {
                 const q = searchQuery.toLowerCase();
                 const matchName = c.name.toLowerCase().includes(q);
                 const matchRegion = c.region?.toLowerCase().includes(q);
                 const matchState = c.state?.toLowerCase().includes(q);
-                if (!matchName && !matchRegion && !matchState) return false;
+                const matchNetwork = c.communityNetworkName?.toLowerCase().includes(q);
+                if (!matchName && !matchRegion && !matchState && !matchNetwork) return false;
             }
 
             // Status Filter
@@ -1075,6 +1102,12 @@ export default function CommunitiesDiscoveryPage() {
                                                     <p className="text-xs text-muted-foreground">
                                                         {[comm.region, comm.state].filter(Boolean).join(', ')}
                                                     </p>
+                                                    {comm.communityNetworkName && (
+                                                        <Badge variant="outline" className="mt-1 text-[10px] font-bold bg-teal-50/80 text-teal-800 border-teal-300 dark:bg-teal-950/50 dark:text-teal-200 dark:border-teal-700 gap-1">
+                                                            <Network className="h-2.5 w-2.5 text-teal-600" />
+                                                            Part of {comm.communityNetworkName}
+                                                        </Badge>
+                                                    )}
                                                 </div>
                                                 <Badge variant={isActive ? "default" : "secondary"} className={isActive ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"}>
                                                     {isActive ? 'Active' : 'Leader Needed'}

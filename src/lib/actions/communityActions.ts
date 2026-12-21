@@ -737,6 +737,8 @@ export interface PublicCommunityData {
     memberCount?: number;
     boundary?: string;
     centroid?: { lat: number; lng: number };
+    communityNetworkId?: string;
+    communityNetworkName?: string;
 }
 
 export async function runGetAllPublicCommunities(): Promise<{ success: boolean; communities?: PublicCommunityData[]; error?: string }> {
@@ -759,6 +761,8 @@ export async function runGetAllPublicCommunities(): Promise<{ success: boolean; 
                 memberCount: data.memberCount || 0,
                 boundary: data.boundary || undefined,
                 centroid: data.centroid || undefined,
+                communityNetworkId: data.communityNetworkId || undefined,
+                communityNetworkName: data.communityNetworkName || undefined,
             };
         });
 

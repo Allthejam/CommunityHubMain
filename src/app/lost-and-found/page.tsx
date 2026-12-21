@@ -16,6 +16,8 @@ import { type Item as LeaderItem } from '../leader/lost-and-found/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 import { getLostAndFoundAction } from '@/lib/actions/lostAndFoundActions';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { CommunityNetworkScopeBar } from '@/components/community-network-banner';
 
 type Item = Omit<LeaderItem, 'date'> & {
     date: any;
@@ -23,7 +25,7 @@ type Item = Omit<LeaderItem, 'date'> & {
     communityId: string;
 };
 
-function itemToPost(item: Item): Post {
+function itemToPost(item: Item, originCommunityName?: string | null): Post {
     let dateStr = 'Recently';
     try {
         const raw = item.date;
@@ -49,6 +51,7 @@ function itemToPost(item: Item): Post {
         comments: 0,
         status: item.status,
         communityId: item.communityId,
+        originCommunityName: originCommunityName || null,
         isAnonymous: isAnon,
         itemDetails: {
             id: item.id,
@@ -71,19 +74,25 @@ export function LostAndFoundContent() {
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
   const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
   
   const [demoItems, setDemoItems] = React.useState<Item[]>([]);
   const [demoLoading, setDemoLoading] = React.useState(false);
 
-  const activeItemsQuery = useMemoFirebase(() => 
-    communityId && db && !isDemo
-      ? query(
-          collection(db, 'lostAndFound'),
-          where('status', '==', 'active'),
-          where('communityId', '==', communityId)
-        )
-      : null
-  , [communityId, db, isDemo]);
+  const activeItemsQuery = useMemoFirebase(() => {
+    if (!communityId || !db || isDemo || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, 'lostAndFound'),
+        where('communityId', 'in', effectiveCommunityIds)
+      );
+    }
+    return query(
+      collection(db, 'lostAndFound'),
+      where('status', '==', 'active'),
+      where('communityId', '==', communityId)
+    );
+  }, [communityId, db, isDemo, isCollectiveView, effectiveCommunityIds]);
 
   const userPendingItemsQuery = useMemoFirebase(() =>
     user?.uid && communityId && db && !isDemo
@@ -96,7 +105,11 @@ export function LostAndFoundContent() {
       : null
   , [user?.uid, communityId, db, isDemo]);
 
-  const { data: activeItems, isLoading: activeLoading } = useCollection<Item>(activeItemsQuery);
+  const { data: rawActiveItems, isLoading: activeLoading } = useCollection<Item>(activeItemsQuery);
+  const activeItems = React.useMemo(
+    () => (rawActiveItems || []).filter((i) => !i.status || i.status === 'active'),
+    [rawActiveItems]
+  );
   const { data: pendingItems, isLoading: pendingLoading } = useCollection<Item>(userPendingItemsQuery);
 
   const loadDemoItems = React.useCallback(async () => {
@@ -177,8 +190,8 @@ export function LostAndFoundContent() {
     });
   }, [isDemo, demoItems, activeItems, pendingItems]);
 
-  const lostPosts = allItems?.filter(item => item.type === 'lost').map(itemToPost) || [];
-  const foundPosts = allItems?.filter(item => item.type === 'found').map(itemToPost) || [];
+  const lostPosts = allItems?.filter(item => item.type === 'lost').map(item => itemToPost(item, isCollectiveView ? getCommunityName(item.communityId) : null)) || [];
+  const foundPosts = allItems?.filter(item => item.type === 'found').map(item => itemToPost(item, isCollectiveView ? getCommunityName(item.communityId) : null)) || [];
 
   return (
     <div className="space-y-8">
@@ -201,7 +214,9 @@ export function LostAndFoundContent() {
             </h1>
 
             <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-              Report lost pets, keys, or belongings, and browse items found by helpful neighbors across your community.
+              {isCollectiveView && networkName
+                ? `Report lost pets, keys, or belongings, and browse items found across all communities in ${networkName}.`
+                : 'Report lost pets, keys, or belongings, and browse items found by helpful neighbors across your community.'}
             </p>
           </div>
 
@@ -230,6 +245,8 @@ export function LostAndFoundContent() {
           </div>
         </div>
       </div>
+
+      <CommunityNetworkScopeBar communityId={communityId} />
 
       <Alert className="bg-amber-50/50 border-amber-200/60 dark:bg-amber-950/20 dark:border-amber-900/50">
         <Info className="h-4 w-4 text-amber-600 dark:text-amber-400" />

@@ -47,7 +47,8 @@ import {
   Landmark,
   Coins,
   QrCode,
-  Receipt
+  Receipt,
+  Network
 } from 'lucide-react';
 
 import { signOut } from 'firebase/auth';
@@ -55,6 +56,7 @@ import { doc, collection, query, where, onSnapshot, serverTimestamp, updateDoc }
 
 import { trigger1ClickGrabBag } from '@/lib/emergency-grab-bag-generator';
 import { performGlobalLogout } from '@/lib/auth-logout';
+import { syncPendingNetworkInviteNotificationsAction } from '@/lib/actions/communityNetworkActions';
 
 import { useAuth, useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { Logo } from '@/components/icons';
@@ -120,6 +122,7 @@ const adminSubItems = [
     { href: '/leader/polls', label: 'Polls', icon: ListTodo, permission: 'viewPolls' },
     { href: '/leader/campaigns', label: 'Petitions', icon: Target, permission: 'viewPolls' },
     { href: '/leader/surveys', label: 'Surveys & Consultations', icon: ClipboardList, permission: 'viewPolls' },
+    { href: '/leader/community-network', label: 'Community Network', icon: Network, permission: 'viewSettings' },
     { href: '/leader/settings', label: 'Community Settings', icon: SettingsIcon, permission: 'viewSettings' },
 ];
 
@@ -186,6 +189,11 @@ export default function LeaderHeader() {
     const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
     const homeId = (userProfile as any)?.primaryHomeCommunityId || (userProfile as any)?.homeCommunityId || (userProfile as any)?.communityId || null;
     const isVisitingOther = Boolean(visitedId && homeId && visitedId !== homeId);
+    const targetNotifCommId = isVisitingOther && visitedId ? visitedId : homeId;
+
+    if (targetNotifCommId) {
+      syncPendingNetworkInviteNotificationsAction(targetNotifCommId).catch(() => {});
+    }
 
     const q = isVisitingOther && visitedId
       ? query(collection(firestore, "notifications"), where("communityId", "==", visitedId))

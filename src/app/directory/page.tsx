@@ -21,6 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { accommodationCategories } from "@/lib/categories";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { useCommunityNetwork } from "@/hooks/use-community-network";
+import { CommunityNetworkScopeBar, NetworkOriginBadge } from "@/components/community-network-banner";
 
 
 type Business = {
@@ -40,7 +42,7 @@ type Business = {
   sellsRestrictedProducts?: boolean;
 };
 
-const BusinessRow = ({ business }: { business: Business }) => {
+const BusinessRow = ({ business, originCommunityName }: { business: Business; originCommunityName?: string | null }) => {
     const router = useRouter();
     
     const toDate = (timestamp: any): Date | null => {
@@ -82,13 +84,14 @@ const BusinessRow = ({ business }: { business: Business }) => {
                 />
             </div>
             <div className="flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-semibold">{business.businessName}</h3>
                     {isUnclaimed && (
                         <Badge className="bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0 gap-1">
                             <Sparkles className="h-2.5 w-2.5" /> Unclaimed
                         </Badge>
                     )}
+                    <NetworkOriginBadge communityName={originCommunityName} />
                 </div>
                 <p className="text-sm text-muted-foreground">{business.businessCategory?.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' & ')}</p>
             </div>
@@ -127,24 +130,37 @@ function BusinessDirectoryContent() {
 
   const communityRef = useMemoFirebase(() => (communityId ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityRef);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId, communityData);
 
-  // Query for businesses where this is the primary community
+  // Query for businesses where this community (or collective network) is the primary community
   const primaryBusinessesQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "businesses"),
+        where("primaryCommunityId", "in", effectiveCommunityIds)
+      );
+    }
     return query(
       collection(db, "businesses"),
       where("primaryCommunityId", "==", communityId)
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
 
   // Query for businesses that advertise here additionally
   const additionalBusinessesQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "businesses"),
+        where("additionalCommunityIds", "array-contains-any", effectiveCommunityIds)
+      );
+    }
     return query(
       collection(db, "businesses"),
       where("additionalCommunityIds", "array-contains", communityId)
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
   
   const courierId = communityData?.courierId;
   const couriersQuery = useMemoFirebase(() => {
@@ -403,7 +419,7 @@ function BusinessDirectoryContent() {
         <div>
             <h1 className="text-3xl font-bold tracking-tight font-headline">Business Directory</h1>
             <p className="text-muted-foreground">
-            Discover and support local businesses in your community.
+              Discover and support local businesses in your community.
             </p>
         </div>
         <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
@@ -466,6 +482,8 @@ function BusinessDirectoryContent() {
             </div>
         </div>
       </div>
+
+      <CommunityNetworkScopeBar communityId={communityId} />
       
       {/* Eye-Catching "Why Advertise With Us?" Hero Card */}
       {(() => {
@@ -521,7 +539,11 @@ function BusinessDirectoryContent() {
        {view === 'grid' ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
                 {filteredBusinesses.map((business) => (
-                    <BusinessCard key={business.id} business={business as any} />
+                    <BusinessCard
+                      key={business.id}
+                      business={business as any}
+                      originCommunityName={isCollectiveView ? getCommunityName(business.primaryCommunityId) : null}
+                    />
                 ))}
                 {filteredBusinesses.length === 0 && !loading && (
                     <p className="col-span-full text-muted-foreground text-center py-10">No businesses found for the selected filters.</p>
@@ -530,7 +552,11 @@ function BusinessDirectoryContent() {
        ) : (
         <div className="space-y-4">
             {filteredBusinesses.map((business) => (
-                <BusinessRow key={business.id} business={business as any} />
+                <BusinessRow
+                  key={business.id}
+                  business={business as any}
+                  originCommunityName={isCollectiveView ? getCommunityName(business.primaryCommunityId) : null}
+                />
             ))}
              {filteredBusinesses.length === 0 && !loading && (
                 <p className="col-span-full text-muted-foreground text-center py-10">No businesses found for the selected filters.</p>

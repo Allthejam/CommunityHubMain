@@ -38,6 +38,8 @@ import { addEventToUserCalendar } from '@/lib/actions/calendarActions';
 import { mockEvents } from '@/lib/mock-data';
 import { isEventLiveNow, isEventUpcoming, getAdvancedRepeatingEvent, parseEventDate, formatEventStartTime } from '@/lib/utils/event-utils';
 import { updateEventAction } from '@/lib/actions/eventActions';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { NetworkOriginBadge } from '@/components/community-network-banner';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -58,6 +60,8 @@ type CommunityEvent = {
   description: string;
   authorName?: string;
   businessName?: string;
+  communityId?: string;
+  status?: string;
 };
 
 type EventsFeedProps = {
@@ -233,6 +237,7 @@ const EventDialogContent = ({ event }: { event: CommunityEvent }) => {
 export function EventsFeed({ communityId }: EventsFeedProps) {
   const db = useFirestore();
   const [upcomingCount, setUpcomingCount] = React.useState(3);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
 
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
 
@@ -264,17 +269,27 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
     }
   }, [isDemo, communityId]);
 
-  // Only query when we have both db and communityId
+  // Query single community OR collective network communities (filtering status in memory for collective view to avoid Firestore double-'in' error)
   const eventsQuery = useMemoFirebase(() => {
-    if (!db || !communityId) return null;
+    if (!db || !communityId || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, 'events'),
+        where('communityId', 'in', effectiveCommunityIds)
+      );
+    }
     return query(
       collection(db, 'events'),
       where('communityId', '==', communityId),
       where('status', 'in', ['Live', 'Upcoming'])
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
 
-  const { data: liveEventsData, isLoading: eventsLoading } = useCollection<CommunityEvent>(eventsQuery);
+  const { data: rawLiveEventsData, isLoading: eventsLoading } = useCollection<CommunityEvent>(eventsQuery);
+  const liveEventsData = React.useMemo(
+    () => (rawLiveEventsData || []).filter((e) => !e.status || ['Live', 'Upcoming'].includes(e.status)),
+    [rawLiveEventsData]
+  );
 
   const now = React.useMemo(() => new Date(), []);
 
@@ -398,6 +413,7 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
                               Annual Event
                             </Badge>
                           )}
+                          <NetworkOriginBadge communityName={getCommunityName(event.communityId)} show={isCollectiveView} />
                         </div>
                         <h3 className="font-semibold text-lg">{event.title}</h3>
                         {isMultiDay && endDateObj ? (
@@ -433,8 +449,19 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <div>
-                <CardTitle className="text-xl flex items-center gap-2 font-headline">Upcoming Events</CardTitle>
-                <CardDescription>Check out what&apos;s coming up in your community.</CardDescription>
+                <CardTitle className="text-xl flex items-center gap-2 font-headline">
+                  Upcoming Events
+                  {isCollectiveView && networkName && (
+                    <Badge variant="outline" className="text-xs border-teal-400 text-teal-700 dark:text-teal-300">
+                      {networkName}
+                    </Badge>
+                  )}
+                </CardTitle>
+                <CardDescription>
+                  {isCollectiveView && networkName
+                    ? `What's coming up across the ${networkName} network.`
+                    : "Check out what's coming up in your community."}
+                </CardDescription>
               </div>
               <div className="w-full sm:w-auto">
                 <Select value={String(upcomingCount)} onValueChange={(value) => setUpcomingCount(Number(value))}>
@@ -480,6 +507,7 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
                                   {event.repeat === 'yearly' ? 'Yearly' : event.repeat}
                                 </Badge>
                               )}
+                              <NetworkOriginBadge communityName={getCommunityName(event.communityId)} show={isCollectiveView} />
                             </div>
                             <h3 className="font-semibold text-lg">{event.title}</h3>
                             <p className="text-sm text-muted-foreground mt-1">

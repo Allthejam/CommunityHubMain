@@ -25,6 +25,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import Autoplay from "embla-carousel-autoplay";
 import { shuffleArray } from "@/lib/utils";
+import { useCommunityNetwork } from "@/hooks/use-community-network";
+import { NetworkOriginBadge } from "@/components/community-network-banner";
 
 type Charity = {
   id: string;
@@ -34,6 +36,8 @@ type Charity = {
   image?: string;
   dataAiHint?: string;
   website?: string;
+  communityId?: string;
+  status?: string;
 };
 
 // This is the structure for the mock data
@@ -87,22 +91,29 @@ const CharityDialogContent = ({ charity }: { charity: Charity }) => (
     </>
 );
 
-const CharityCard = ({ charity }: { charity: Charity }) => (
+const CharityCard = ({ charity, originCommunityName }: { charity: Charity; originCommunityName?: string | null }) => (
      <Dialog>
         <DialogTrigger asChild>
             <Card className="flex flex-col overflow-hidden group cursor-pointer hover:shadow-lg transition-shadow h-full">
                 <CardHeader className="p-0">
-                    {charity.image ? (
-                        <FittedCardImage
-                            src={charity.image}
-                            alt={charity.title}
-                            className="w-full aspect-square"
-                            imgClassName="transition-transform duration-300 group-hover:scale-105"
-                            dataAiHint={charity.dataAiHint || 'charity'}
-                        />
-                    ) : (
-                        <div className="relative w-full aspect-square bg-muted" />
-                    )}
+                    <div className="relative">
+                      {charity.image ? (
+                          <FittedCardImage
+                              src={charity.image}
+                              alt={charity.title}
+                              className="w-full aspect-square"
+                              imgClassName="transition-transform duration-300 group-hover:scale-105"
+                              dataAiHint={charity.dataAiHint || 'charity'}
+                          />
+                      ) : (
+                          <div className="relative w-full aspect-square bg-muted" />
+                      )}
+                      {originCommunityName && (
+                        <div className="absolute top-2.5 left-2.5">
+                          <NetworkOriginBadge communityName={originCommunityName} />
+                        </div>
+                      )}
+                    </div>
                 </CardHeader>
                 <CardContent className="p-4 flex-grow">
                     <h3 className="font-semibold text-lg line-clamp-2 h-14">{charity.title}</h3>
@@ -124,17 +135,28 @@ export function LocalCharitiesFeed({ communityId }: { communityId: string | null
   const db = useFirestore();
   const isMobile = useIsMobile();
   const plugin = React.useRef(Autoplay({ delay: 5000, stopOnInteraction: true }));
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
 
   const charitiesQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "charities"),
+        where("communityId", "in", effectiveCommunityIds)
+      );
+    }
     return query(
         collection(db, "charities"),
         where("communityId", "==", communityId),
         where("status", "==", "Active")
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
 
-  const { data: liveCharities, isLoading: charitiesLoading } = useCollection<Charity>(charitiesQuery);
+  const { data: rawLiveCharities, isLoading: charitiesLoading } = useCollection<Charity>(charitiesQuery);
+  const liveCharities = React.useMemo(
+    () => (rawLiveCharities || []).filter((c) => !c.status || c.status === "Active"),
+    [rawLiveCharities]
+  );
   const [shuffledCharities, setShuffledCharities] = React.useState<Charity[]>([]);
 
   React.useEffect(() => {
@@ -208,7 +230,10 @@ export function LocalCharitiesFeed({ communityId }: { communityId: string | null
                 <CarouselContent className="-ml-2">
                 {charitiesToDisplay.slice(0, 5).map((charity) => (
                     <CarouselItem key={charity.id} className="pl-2 basis-2/3">
-                       <CharityCard charity={charity} />
+                       <CharityCard
+                         charity={charity}
+                         originCommunityName={isCollectiveView ? getCommunityName(charity.communityId) : null}
+                       />
                     </CarouselItem>
                 ))}
                 </CarouselContent>
@@ -216,7 +241,11 @@ export function LocalCharitiesFeed({ communityId }: { communityId: string | null
         ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {charitiesToDisplay.slice(0, displayCount).map(charity => (
-                <CharityCard key={charity.id} charity={charity} />
+                <CharityCard
+                  key={charity.id}
+                  charity={charity}
+                  originCommunityName={isCollectiveView ? getCommunityName(charity.communityId) : null}
+                />
               ))}
             </div>
         )}

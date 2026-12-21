@@ -52,6 +52,8 @@ import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useCommunityNetwork, useMultiCommunitySubcollection } from '@/hooks/use-community-network';
+import { CommunityNetworkScopeBar, NetworkOriginBadge } from '@/components/community-network-banner';
 
 type MarketplaceItem = {
   id: string;
@@ -64,6 +66,7 @@ type MarketplaceItem = {
   image?: string;
   createdAt: any;
   expiresAt: any;
+  communityId?: string;
 };
 
 const ItemForm = ({ onSave }: { onSave: () => void }) => {
@@ -201,7 +204,15 @@ const ItemForm = ({ onSave }: { onSave: () => void }) => {
   );
 };
 
-const MarketplaceItemCard = ({ item, onDelete }: { item: MarketplaceItem, onDelete: (itemId: string) => void }) => {
+const MarketplaceItemCard = ({
+  item,
+  originCommunityName,
+  onDelete,
+}: {
+  item: MarketplaceItem;
+  originCommunityName?: string | null;
+  onDelete: (itemId: string, itemCommId?: string) => void;
+}) => {
     const { user } = useUser();
     const router = useRouter();
     const { toast } = useToast();
@@ -275,7 +286,10 @@ const MarketplaceItemCard = ({ item, onDelete }: { item: MarketplaceItem, onDele
         )}
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
-            <CardTitle>{item.title}</CardTitle>
+            <div className="space-y-1 min-w-0">
+              <CardTitle>{item.title}</CardTitle>
+              <NetworkOriginBadge communityName={originCommunityName} />
+            </div>
             {remainingDays && (
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground border font-medium shrink-0 flex items-center gap-1">
                 <Clock className="h-3 w-3" />
@@ -297,7 +311,7 @@ const MarketplaceItemCard = ({ item, onDelete }: { item: MarketplaceItem, onDele
             <Badge variant="outline">{item.listingType}</Badge>
           )}
           {isOwner ? (
-            <Button variant="destructive" size="sm" onClick={() => onDelete(item.id)}>
+            <Button variant="destructive" size="sm" onClick={() => onDelete(item.id, item.communityId)}>
               <Trash2 className="mr-2 h-4 w-4" /> Delete
             </Button>
           ) : (
@@ -326,15 +340,24 @@ export default function MarketplacePage() {
 
   const communityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
   const [isFormOpen, setIsFormOpen] = React.useState(false);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
 
-  const marketplaceQuery = useMemoFirebase(() => {
-    if (isDemo || !communityId || !db) return null;
-    return query(
-      collection(db, `communities/${communityId}/marketplace`),
-      where('expiresAt', '>', Timestamp.now())
-    );
-  }, [communityId, db, isDemo]);
-  const { data: firestoreItems, isLoading: itemsLoading } = useCollection<MarketplaceItem>(marketplaceQuery);
+  const { data: rawMultiItems, isLoading: itemsLoading } = useMultiCommunitySubcollection<MarketplaceItem>(
+    effectiveCommunityIds,
+    'marketplace',
+    undefined,
+    !isDemo && Boolean(communityId)
+  );
+
+  const firestoreItems = React.useMemo(() => {
+    const now = Date.now();
+    return (rawMultiItems || []).filter((item) => {
+      const rawExp = item.expiresAt;
+      if (!rawExp) return true;
+      const expDate = rawExp?.toDate ? rawExp.toDate() : new Date(rawExp);
+      return isNaN(expDate.getTime()) ? true : expDate.getTime() > now;
+    });
+  }, [rawMultiItems]);
 
   const [demoItems, setDemoItems] = React.useState<MarketplaceItem[]>([]);
   const [isDemoLoading, setIsDemoLoading] = React.useState(false);
@@ -379,16 +402,17 @@ export default function MarketplacePage() {
   const freeCount = React.useMemo(() => items?.filter((item) => item.listingType === 'Free').length ?? 0, [items]);
   const lookingForCount = React.useMemo(() => items?.filter((item) => item.listingType === 'Looking For').length ?? 0, [items]);
 
-  const handleDelete = async (itemId: string) => {
-    if (!communityId) return;
+  const handleDelete = async (itemId: string, itemCommId?: string) => {
+    const targetCommId = itemCommId || communityId;
+    if (!targetCommId) return;
     if (isDemo) {
-      const localKey = `demo_marketplace_${communityId}`;
+      const localKey = `demo_marketplace_${targetCommId}`;
       const existing: MarketplaceItem[] = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem(localKey) || '[]') : [];
       const updated = existing.filter(i => i.id !== itemId);
       sessionStorage.setItem(localKey, JSON.stringify(updated));
       setDemoItems(prev => prev.filter(i => i.id !== itemId));
     }
-    await deleteMarketplaceListingAction({ communityId, itemId, userId: user?.uid || 'demo-personal' });
+    await deleteMarketplaceListingAction({ communityId: targetCommId, itemId, userId: user?.uid || 'demo-personal' });
   }
 
   const loading = (isUserLoading || profileLoading || itemsLoading || isDemoLoading) && !items?.length;
@@ -400,7 +424,14 @@ export default function MarketplacePage() {
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredItems.map(item => <MarketplaceItemCard key={item.id} item={item} onDelete={handleDelete} />)}
+        {filteredItems.map(item => (
+          <MarketplaceItemCard
+            key={`${item.communityId || communityId}-${item.id}`}
+            item={item}
+            originCommunityName={isCollectiveView ? getCommunityName(item.communityId) : null}
+            onDelete={handleDelete}
+          />
+        ))}
       </div>
     );
   };
@@ -425,7 +456,9 @@ export default function MarketplacePage() {
             </h1>
 
             <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-              Buy pre-loved goods, offer items for free or swap, and discover local items listed by your neighbors.
+              {isCollectiveView && networkName
+                ? `Buy pre-loved goods, offer items for free or swap, and discover items across all communities in ${networkName}.`
+                : 'Buy pre-loved goods, offer items for free or swap, and discover local items listed by your neighbors.'}
             </p>
           </div>
 
@@ -469,6 +502,8 @@ export default function MarketplacePage() {
           </div>
         </div>
       </div>
+
+      <CommunityNetworkScopeBar communityId={communityId} />
 
       <Alert className="bg-purple-50/50 border-purple-200/60 dark:bg-purple-950/20 dark:border-purple-900/50">
         <Info className="h-4 w-4 text-purple-600 dark:text-purple-400" />

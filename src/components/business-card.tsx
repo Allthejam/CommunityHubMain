@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { BusinessStatusBadge } from "./business-status-badge";
 import { differenceInDays } from "date-fns";
 import { Sparkles } from "lucide-react";
+import { NetworkOriginBadge } from "./community-network-banner";
 
 type Business = {
   id: string | number;
@@ -22,9 +23,10 @@ type Business = {
   createdAt?: { toDate: () => Date };
   listingSubscriptionExpiresAt?: { toDate: () => Date };
   leaderCount?: number;
+  originCommunityName?: string | null;
 };
 
-export default function BusinessCard({ business }: { business: Business }) {
+export default function BusinessCard({ business, originCommunityName }: { business: Business; originCommunityName?: string | null }) {
     const toDate = (timestamp: any): Date | null => {
         if (!timestamp) return null;
         if (typeof timestamp.toDate === 'function') return timestamp.toDate();
@@ -91,7 +93,10 @@ export default function BusinessCard({ business }: { business: Business }) {
         </CardHeader>
         <CardHeader className="p-4 pt-2">
           <CardTitle className="text-base truncate">{business.businessName}</CardTitle>
-          {categoryLabel && <Badge variant="outline" className="w-fit">{categoryLabel}</Badge>}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {categoryLabel && <Badge variant="outline" className="w-fit">{categoryLabel}</Badge>}
+            <NetworkOriginBadge communityName={originCommunityName || business.originCommunityName} />
+          </div>
         </CardHeader>
         <CardContent className="flex-grow p-4 pt-0">
           <p className="text-xs text-muted-foreground line-clamp-2">

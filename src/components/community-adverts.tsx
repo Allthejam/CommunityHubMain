@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from './ui/scroll-area';
 import { differenceInDays } from 'date-fns';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { NetworkOriginBadge } from './community-network-banner';
 
 
 type Advert = {
@@ -43,6 +45,7 @@ type Advert = {
   startDate?: { toDate: () => Date };
   endDate?: { toDate: () => Date };
   businessId?: string;
+  communityId?: string;
 };
 
 function getCommunityAdvertUrl(advert: Advert | any): string | null {
@@ -58,7 +61,7 @@ function getCommunityAdvertUrl(advert: Advert | any): string | null {
   return `https://${trimmed}`;
 }
 
-const AdvertCard = ({ advert }: { advert: Advert }) => (
+const AdvertCard = ({ advert, originCommunityName }: { advert: Advert; originCommunityName?: string | null }) => (
     <Dialog>
         <DialogTrigger asChild>
             <Card className="overflow-hidden group cursor-pointer flex flex-col h-full">
@@ -70,6 +73,11 @@ const AdvertCard = ({ advert }: { advert: Advert }) => (
                             fill
                             className="object-cover transition-transform duration-300 group-hover:scale-105"
                         />
+                    )}
+                    {originCommunityName && (
+                        <div className="absolute top-2 left-2 z-10">
+                            <NetworkOriginBadge communityName={originCommunityName} />
+                        </div>
                     )}
                 </div>
                 <CardHeader>
@@ -133,25 +141,42 @@ const AdvertCard = ({ advert }: { advert: Advert }) => (
 
 export function CommunityAdverts({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
 
   const advertsQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, 'adverts'),
+        where('communityId', 'in', effectiveCommunityIds)
+      );
+    }
     return query(
       collection(db, 'adverts'),
       where('communityId', '==', communityId),
       where('status', 'in', ['Active', 'Scheduled'])
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
 
-  const { data: liveAdverts, isLoading: advertsLoading } = useCollection<Advert>(advertsQuery);
+  const { data: rawLiveAdverts, isLoading: advertsLoading } = useCollection<Advert>(advertsQuery);
+  const liveAdverts = React.useMemo(
+    () => (rawLiveAdverts || []).filter((a) => ['Active', 'Scheduled'].includes(a.status)),
+    [rawLiveAdverts]
+  );
   
   const businessesQuery = useMemoFirebase(() => {
-      if (!communityId || !db) return null;
+      if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+      if (isCollectiveView && effectiveCommunityIds.length > 1) {
+        return query(
+          collection(db, "businesses"),
+          where("primaryCommunityId", "in", effectiveCommunityIds)
+        );
+      }
       return query(
           collection(db, "businesses"),
           where("primaryCommunityId", "==", communityId)
       );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
   const { data: businesses, isLoading: businessesLoading } = useCollection(businessesQuery);
 
 
@@ -241,7 +266,11 @@ export function CommunityAdverts({ communityId }: { communityId: string | null }
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {advertsToDisplay.slice(0, 5).map(advert => (
-            <AdvertCard key={advert.id} advert={advert as Advert} />
+            <AdvertCard
+              key={advert.id}
+              advert={advert as Advert}
+              originCommunityName={isCollectiveView ? getCommunityName((advert as any).communityId) : null}
+            />
         ))}
         </div>
       </CardContent>

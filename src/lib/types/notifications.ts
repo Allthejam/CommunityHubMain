@@ -30,7 +30,10 @@ export type NotificationType =
   | "Community Announcement"
   | "Poll Alert"
   | "Petition Alert"
-  | "Public Emergency Alert";
+  | "Public Emergency Alert"
+  | "Community Network"
+  | "Community Network Invite"
+  | "Community Network Request";
 
 export type NotificationStatus = 'new' | 'read' | 'archived' | 'actioned' | 'assigned' | 'complete' | 'reassigned' | 'New' | 'Read' | 'Archived' | 'Actioned' | 'Assigned' | 'Complete' | 'Reassigned';
 

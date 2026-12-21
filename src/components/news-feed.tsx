@@ -15,6 +15,8 @@ import React from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import Autoplay from "embla-carousel-autoplay";
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { NetworkOriginBadge } from '@/components/community-network-banner';
 
 type NewsStory = {
     id: string;
@@ -36,6 +38,8 @@ type MappedNewsStory = {
         imageHint: string;
     };
     date: Date;
+    communityId?: string;
+    originCommunityName?: string | null;
 }
 
 const NewsStoryCard = ({ story }: { story: MappedNewsStory }) => (
@@ -54,7 +58,10 @@ const NewsStoryCard = ({ story }: { story: MappedNewsStory }) => (
             )}
         </CardHeader>
         <CardContent className="p-4 flex-grow">
-            <Badge variant="secondary" className="mb-2">{story.category}</Badge>
+            <div className="flex items-center gap-1.5 flex-wrap mb-2">
+                <Badge variant="secondary">{story.category}</Badge>
+                <NetworkOriginBadge communityName={story.originCommunityName} />
+            </div>
             <h3 className="font-semibold text-lg line-clamp-2">{story.title}</h3>
             <p className="text-sm text-muted-foreground mt-1">
                 By {story.author || 'Community Editorial'} on {story.date && !isNaN(story.date.getTime()) ? format(story.date, "PPP") : 'Recently'}
@@ -72,17 +79,28 @@ const NewsStoryCard = ({ story }: { story: MappedNewsStory }) => (
 
 export function NewsFeed({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
 
   const newsQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "news"),
+        where("communityId", "in", effectiveCommunityIds)
+      );
+    }
     return query(
         collection(db, "news"),
         where("communityId", "==", communityId),
         where("status", "==", "Published")
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
   
-  const { data: liveNews, isLoading: newsLoading } = useCollection<NewsStory>(newsQuery);
+  const { data: rawLiveNews, isLoading: newsLoading } = useCollection<NewsStory>(newsQuery);
+  const liveNews = React.useMemo(
+    () => (rawLiveNews || []).filter((s: any) => !s.status || s.status === "Published"),
+    [rawLiveNews]
+  );
   
   const newsToDisplay: MappedNewsStory[] = React.useMemo(() => {
     const sourceData = (liveNews && liveNews.length > 0) ? liveNews : mockNews;
@@ -110,9 +128,11 @@ export function NewsFeed({ communityId }: { communityId: string | null }) {
                     : (story.image as any))
                 : undefined,
             date: storyDate,
+            communityId: (story as any).communityId,
+            originCommunityName: isCollectiveView ? getCommunityName((story as any).communityId) : null,
         };
     });
-  }, [liveNews]);
+  }, [liveNews, isCollectiveView, getCommunityName]);
   
   const isMobile = useIsMobile();
   const plugin = React.useRef(Autoplay({ delay: 5000, stopOnInteraction: true }));

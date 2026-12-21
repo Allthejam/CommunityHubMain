@@ -72,6 +72,7 @@ import { RichTextEditor } from './rich-text-editor';
 import { Input } from './ui/input';
 import { AspectRatio } from './ui/aspect-ratio';
 import { findOrCreateChatForLostFoundItem } from '@/lib/actions/chatActions';
+import { NetworkOriginBadge } from './community-network-banner';
 
 
 export type Post = {
@@ -90,6 +91,7 @@ export type Post = {
   likedBy?: string[];
   communityId: string;
   commentCount?: number;
+  originCommunityName?: string | null;
 };
 
 type PostCardProps = {
@@ -359,12 +361,13 @@ export default function PostCard({ post, className }: PostCardProps) {
               .join('') || 'U')}
           </AvatarFallback>
         </Avatar>
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
             <p className="font-semibold">{isAnonymousPost ? 'Anonymous Neighbor' : post.author}</p>
             {isAnonymousPost && (
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border font-normal">Private</span>
             )}
+            <NetworkOriginBadge communityName={post.originCommunityName} />
           </div>
           <p className="text-sm text-muted-foreground">{post.timestamp}</p>
         </div>

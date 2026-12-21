@@ -9,20 +9,33 @@ import { Search, Package, Loader2 } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import type { Item as LostFoundItem } from '@/app/leader/lost-and-found/page';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { NetworkOriginBadge } from './community-network-banner';
 
 export function LostAndFoundFeed({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
 
   const itemsQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "lostAndFound"),
+        where("communityId", "in", effectiveCommunityIds)
+      );
+    }
     return query(
         collection(db, "lostAndFound"),
         where("communityId", "==", communityId),
         where("status", "==", "active")
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
   
-  const { data: liveItems, isLoading: itemsLoading } = useCollection<LostFoundItem>(itemsQuery);
+  const { data: rawLiveItems, isLoading: itemsLoading } = useCollection<LostFoundItem>(itemsQuery);
+  const liveItems = React.useMemo(
+    () => (rawLiveItems || []).filter((i: any) => !i.status || i.status === "active"),
+    [rawLiveItems]
+  );
 
   const twentyEightDaysAgo = new Date();
   twentyEightDaysAgo.setDate(twentyEightDaysAgo.getDate() - 28);
@@ -96,12 +109,15 @@ export function LostAndFoundFeed({ communityId }: { communityId: string | null }
                 </h3>
                 <div className="space-y-4">
                     {lostItems.slice(0, 3).map(item => (
-                        <div key={item.id} className="flex items-center justify-between">
-                            <div>
-                                <p className="font-medium">{(item as any).name || item.description}</p>
+                        <div key={item.id} className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <p className="font-medium">{(item as any).name || item.description}</p>
+                                  <NetworkOriginBadge communityName={getCommunityName((item as any).communityId)} show={isCollectiveView} />
+                                </div>
                                 <p className="text-sm text-muted-foreground">{(item as any).location}</p>
                             </div>
-                            <Button asChild variant="secondary" size="sm">
+                            <Button asChild variant="secondary" size="sm" className="shrink-0">
                                 <Link href={`/lost-and-found`}>Details</Link>
                             </Button>
                         </div>
@@ -116,12 +132,15 @@ export function LostAndFoundFeed({ communityId }: { communityId: string | null }
                 </h3>
                  <div className="space-y-4">
                     {foundItems.slice(0, 3).map(item => (
-                        <div key={item.id} className="flex items-center justify-between">
-                            <div>
-                                <p className="font-medium">{(item as any).name || item.description}</p>
+                        <div key={item.id} className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <p className="font-medium">{(item as any).name || item.description}</p>
+                                  <NetworkOriginBadge communityName={getCommunityName((item as any).communityId)} show={isCollectiveView} />
+                                </div>
                                 <p className="text-sm text-muted-foreground">{(item as any).location}</p>
                             </div>
-                             <Button asChild variant="secondary" size="sm">
+                             <Button asChild variant="secondary" size="sm" className="shrink-0">
                                 <Link href={`/lost-and-found`}>Details</Link>
                             </Button>
                         </div>

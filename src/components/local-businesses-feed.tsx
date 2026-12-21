@@ -18,6 +18,7 @@ import { collection, query, where, doc, limit } from 'firebase/firestore';
 import { differenceInDays } from 'date-fns';
 import { shuffleArray } from '@/lib/utils';
 import { accommodationCategories } from '@/lib/categories';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
 
 type Business = {
   id: string;
@@ -142,15 +143,22 @@ export function LocalBusinessesFeed({ communityId }: { communityId: string | nul
 
   const communityRef = useMemoFirebase(() => (communityId ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityRef);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId, communityData);
   
   const businessesQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "businesses"),
+        where("primaryCommunityId", "in", effectiveCommunityIds)
+      );
+    }
     return query(
       collection(db, "businesses"),
       where("primaryCommunityId", "==", communityId),
       where("status", "in", ["Approved", "Subscribed"])
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
   
   const courierId = communityData?.courierId;
 
@@ -269,8 +277,19 @@ export function LocalBusinessesFeed({ communityId }: { communityId: string | nul
     <Card>
       <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <div>
-            <CardTitle>Featured Local Businesses</CardTitle>
-            <CardDescription>Discover great businesses in your area.</CardDescription>
+            <CardTitle className="flex items-center gap-2 flex-wrap">
+              <span>Featured Local Businesses</span>
+              {isCollectiveView && networkName && (
+                <Badge variant="outline" className="text-xs border-teal-400 text-teal-700 dark:text-teal-300">
+                  {networkName}
+                </Badge>
+              )}
+            </CardTitle>
+            <CardDescription>
+              {isCollectiveView && networkName
+                ? `Discover local businesses across the ${networkName} network.`
+                : 'Discover great businesses in your area.'}
+            </CardDescription>
         </div>
         <div className="w-full sm:w-auto">
             <Select value={String(displayCount)} onValueChange={(value) => setDisplayCount(Number(value))}>
@@ -291,7 +310,10 @@ export function LocalBusinessesFeed({ communityId }: { communityId: string | nul
                 <Dialog key={business.id}>
                     <DialogTrigger asChild>
                         <div className="h-full">
-                            <BusinessCard business={business as any} />
+                            <BusinessCard
+                              business={business as any}
+                              originCommunityName={isCollectiveView ? getCommunityName(business.primaryCommunityId) : null}
+                            />
                         </div>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-md p-0">

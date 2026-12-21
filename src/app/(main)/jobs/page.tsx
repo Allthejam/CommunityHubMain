@@ -75,6 +75,8 @@ import { LegalDocumentDisplay } from "@/components/legal-document-display";
 import { addDays, isAfter } from "date-fns";
 import { deleteJobVacancyAction, deleteJobSeekerProfileAction, getJobsAction, getJobSeekersAction } from "@/lib/actions/jobActions";
 import { useToast } from "@/hooks/use-toast";
+import { useCommunityNetwork } from "@/hooks/use-community-network";
+import { CommunityNetworkScopeBar, NetworkOriginBadge } from "@/components/community-network-banner";
 
 
 type Job = {
@@ -85,6 +87,7 @@ type Job = {
   shortDescription: string;
   ownerId: string;
   salary?: string;
+  communityId?: string;
   createdAt?: any;
   expiresAt?: any;
 };
@@ -94,6 +97,7 @@ type Seeker = {
   name: string;
   summary: string;
   ownerId: string;
+  communityId?: string;
   createdAt?: any;
   expiresAt?: any;
 };
@@ -118,19 +122,26 @@ export default function JobsPage() {
   const demoPrefix = isDemo ? '/demo' : '';
 
   const communityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
 
   const [isDeleting, setIsDeleting] = React.useState<string | null>(null);
 
-  // Data queries
+  // Data queries (supports both single community and collective network view)
   const jobsQuery = useMemoFirebase(() => {
-      if (isDemo || !db || !communityId) return null;
+      if (isDemo || !db || !communityId || effectiveCommunityIds.length === 0) return null;
+      if (isCollectiveView && effectiveCommunityIds.length > 1) {
+        return query(collection(db, "jobs"), where("communityId", "in", effectiveCommunityIds));
+      }
       return query(collection(db, "jobs"), where("communityId", "==", communityId));
-  }, [db, communityId, isDemo]);
+  }, [db, communityId, isDemo, isCollectiveView, effectiveCommunityIds]);
   
   const seekersQuery = useMemoFirebase(() => {
-      if (isDemo || !db || !communityId) return null;
+      if (isDemo || !db || !communityId || effectiveCommunityIds.length === 0) return null;
+      if (isCollectiveView && effectiveCommunityIds.length > 1) {
+        return query(collection(db, "jobSeekers"), where("communityId", "in", effectiveCommunityIds));
+      }
       return query(collection(db, "jobSeekers"), where("communityId", "==", communityId));
-  }, [db, communityId, isDemo]);
+  }, [db, communityId, isDemo, isCollectiveView, effectiveCommunityIds]);
 
   const { data: rawJobs, isLoading: jobsLoading } = useCollection<Job>(jobsQuery);
   const { data: rawSeekers, isLoading: seekersLoading } = useCollection<Seeker>(seekersQuery);
@@ -260,7 +271,9 @@ export default function JobsPage() {
             </h1>
 
             <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-              Find employment opportunities in your community or list job seeker profiles to get hired by local businesses.
+              {isCollectiveView && networkName
+                ? `Find employment opportunities and local talent across all communities in ${networkName}.`
+                : 'Find employment opportunities in your community or list job seeker profiles to get hired by local businesses.'}
             </p>
           </div>
 
@@ -311,6 +324,8 @@ export default function JobsPage() {
           </div>
         </div>
       </div>
+
+      <CommunityNetworkScopeBar communityId={communityId} />
 
       <Alert className="border-amber-500/30 bg-amber-500/5">
         <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -377,7 +392,10 @@ export default function JobsPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell className="block md:table-cell" data-label="Job Title">
-                                        <span className="font-medium">{job.title}</span>
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="font-medium">{job.title}</span>
+                                          <NetworkOriginBadge communityName={getCommunityName(job.communityId)} show={isCollectiveView} />
+                                        </div>
                                     </TableCell>
                                     <TableCell className="block md:table-cell" data-label="Company">{job.company}</TableCell>
                                     <TableCell className="block md:table-cell" data-label="Salary">
@@ -482,7 +500,10 @@ export default function JobsPage() {
                                 <ContextMenuTrigger asChild>
                                 <TableRow className="block md:table-row">
                                 <TableCell className="block md:table-cell font-medium" data-label="Name">
-                                    {seeker.name}
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span>{seeker.name}</span>
+                                      <NetworkOriginBadge communityName={getCommunityName(seeker.communityId)} show={isCollectiveView} />
+                                    </div>
                                 </TableCell>
                                 <TableCell className="block md:table-cell text-muted-foreground" data-label="Profile Summary">
                                     {seeker.summary}

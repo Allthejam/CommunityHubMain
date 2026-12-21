@@ -13,6 +13,7 @@ export function clearVisitedCommunity() {
   try {
     sessionStorage.removeItem('visitedCommunityId');
     sessionStorage.removeItem('visitedCommunityName');
+    sessionStorage.removeItem('collectiveNetworkViewId');
     sessionStorage.removeItem('isDemoMode');
     sessionStorage.removeItem('sandboxPersona');
     localStorage.removeItem('visitedCommunityId');

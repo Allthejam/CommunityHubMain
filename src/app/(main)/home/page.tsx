@@ -33,6 +33,7 @@ import { AccommodationFeed } from '@/components/accommodation-feed';
 import { BuySwapSellFeed } from '@/components/buy-swap-sell-feed';
 import { GuestBook } from '@/components/guest-book';
 import { RegionalNetworksFeed } from '@/components/regional-networks-feed';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
 
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -190,6 +191,7 @@ function HomePageContent() {
     return doc(db, 'communities', activeCommunityId);
   }, [activeCommunityId, db]);
   const { data: activeCommunity, isLoading: communityLoading } = useDoc(activeCommunityRef);
+  const { effectiveCommunityIds } = useCommunityNetwork(activeCommunityId, activeCommunity);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && activeCommunity?.name) {
@@ -233,13 +235,14 @@ function HomePageContent() {
 
   const filteredCommunityAnnouncements = useMemo(() => {
     if (!rawCommunityAnnouncements || !activeCommunityId) return [];
+    const scopeIds = effectiveCommunityIds.length > 0 ? effectiveCommunityIds : [activeCommunityId];
     return rawCommunityAnnouncements.filter((ann: any) => {
-      if (ann.communityId === activeCommunityId) return true;
-      if (Array.isArray(ann.targetCommunityIds) && ann.targetCommunityIds.includes(activeCommunityId)) return true;
-      if (ann.audience?.communities && Array.isArray(ann.audience.communities) && ann.audience.communities.includes(activeCommunityId)) return true;
+      if (scopeIds.includes(ann.communityId)) return true;
+      if (Array.isArray(ann.targetCommunityIds) && ann.targetCommunityIds.some((id: string) => scopeIds.includes(id))) return true;
+      if (ann.audience?.communities && Array.isArray(ann.audience.communities) && ann.audience.communities.some((id: string) => scopeIds.includes(id))) return true;
       return false;
     });
-  }, [rawCommunityAnnouncements, activeCommunityId]);
+  }, [rawCommunityAnnouncements, activeCommunityId, effectiveCommunityIds]);
 
   const regionalBroadcastsQuery = useMemoFirebase(() => {
     if (!db) return null;

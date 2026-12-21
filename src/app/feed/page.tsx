@@ -15,6 +15,8 @@ import { ValuedPartners } from '@/components/valued-partners';
 import { UpcomingEventsFeed } from '@/components/upcoming-events-feed';
 import { CommunityNoticeboardCarousel } from '@/components/community-noticeboard-carousel';
 import { RoadworksNoticeboard } from '@/components/roadworks-noticeboard';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { CommunityNetworkScopeBar } from '@/components/community-network-banner';
 
 export default function FeedPage() {
   const { user, isUserLoading } = useUser();
@@ -31,6 +33,7 @@ export default function FeedPage() {
   const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
   const communityDocRef = useMemoFirebase(() => (communityId && db ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData } = useDoc(communityDocRef);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId, communityData);
 
   // Listen to local browser posts in demo mode
   React.useEffect(() => {
@@ -76,100 +79,151 @@ export default function FeedPage() {
     return () => window.removeEventListener('demo-posts-updated', loadLocalPosts);
   }, [communityId]);
 
+  const scopeIdsKey = React.useMemo(
+    () => (effectiveCommunityIds.length > 0 ? [...effectiveCommunityIds].sort().join(',') : (communityId || '')),
+    [effectiveCommunityIds, communityId]
+  );
+
   React.useEffect(() => {
-    if (!communityId || !db) {
+    const scopeIds = scopeIdsKey ? scopeIdsKey.split(',').filter(Boolean) : [];
+    if (scopeIds.length === 0 || !db) {
       setPostsLoading(false);
       return;
     }
-    
-    const postsQuery = query(
-      collection(db, `communities/${communityId}/posts`),
-      orderBy('createdAt', 'desc')
-    );
 
-    const unsubscribe = onSnapshot(postsQuery, async (snapshot) => {
-      const userPrivacyCache = new Map<string, boolean>();
+    setPostsLoading(true);
+    const perCommPosts = new Map<string, (Post & { _sortMs?: number })[]>();
+    const userPrivacyCache = new Map<string, boolean>();
+    let pendingInitial = scopeIds.length;
 
-      const postsData: Post[] = await Promise.all(snapshot.docs.map(async (postDoc) => {
-        try {
-          const post = postDoc.data();
-          let authorIsPrivate = false;
+    const getRawSortMs = (rawCreatedAt: any): number => {
+      if (!rawCreatedAt) return 0;
+      if (typeof rawCreatedAt.toDate === 'function') return rawCreatedAt.toDate().getTime();
+      if (typeof rawCreatedAt._seconds === 'number') return rawCreatedAt._seconds * 1000;
+      if (typeof rawCreatedAt.seconds === 'number') return rawCreatedAt.seconds * 1000;
+      const d = new Date(rawCreatedAt);
+      return isNaN(d.getTime()) ? 0 : d.getTime();
+    };
 
-          if (post.authorId) {
-            try {
-              if (userPrivacyCache.has(post.authorId)) {
-                authorIsPrivate = userPrivacyCache.get(post.authorId)!;
-              } else {
-                const userRef = doc(db, "users", post.authorId);
-                const userSnap = await getDoc(userRef);
-                if (userSnap && userSnap.exists()) {
-                  authorIsPrivate = userSnap.data().settings?.publicProfile === false;
+    const recomputeMerged = () => {
+      const combined: (Post & { _sortMs?: number })[] = [];
+      perCommPosts.forEach((list) => combined.push(...list));
+      combined.sort((a, b) => (b._sortMs || 0) - (a._sortMs || 0));
+      setPosts(combined);
+    };
+
+    const unsubs = scopeIds.map((cid: string) => {
+      const postsQuery = query(
+        collection(db, `communities/${cid}/posts`),
+        orderBy('createdAt', 'desc')
+      );
+
+      return onSnapshot(
+        postsQuery,
+        async (snapshot) => {
+          const postsData: (Post & { _sortMs?: number })[] = await Promise.all(
+            snapshot.docs.map(async (postDoc) => {
+              try {
+                const post = postDoc.data();
+                let authorIsPrivate = false;
+
+                if (post.authorId) {
+                  try {
+                    if (userPrivacyCache.has(post.authorId)) {
+                      authorIsPrivate = userPrivacyCache.get(post.authorId)!;
+                    } else {
+                      const userRef = doc(db, 'users', post.authorId);
+                      const userSnap = await getDoc(userRef);
+                      if (userSnap && userSnap.exists()) {
+                        authorIsPrivate = userSnap.data().settings?.publicProfile === false;
+                      }
+                      userPrivacyCache.set(post.authorId, authorIsPrivate);
+                    }
+                  } catch (err) {
+                    userPrivacyCache.set(post.authorId, false);
+                  }
                 }
-                userPrivacyCache.set(post.authorId, authorIsPrivate);
-              }
-            } catch (err) {
-              userPrivacyCache.set(post.authorId, false);
-            }
-          }
 
-          let displayTimestamp = 'just now';
-          if (post.createdAt) {
-            try {
-              if (typeof post.createdAt?.toDate === 'function') {
-                displayTimestamp = formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true });
-              } else if (post.createdAt?._seconds) {
-                displayTimestamp = formatDistanceToNow(new Date(post.createdAt._seconds * 1000), { addSuffix: true });
-              } else if (typeof post.createdAt === 'string') {
-                displayTimestamp = formatDistanceToNow(new Date(post.createdAt), { addSuffix: true });
-              } else if (post.createdAt instanceof Date) {
-                displayTimestamp = formatDistanceToNow(post.createdAt, { addSuffix: true });
-              }
-            } catch (dateErr) {
-              displayTimestamp = post.timestamp || 'recently';
-            }
-          } else if (post.timestamp) {
-            displayTimestamp = post.timestamp;
-          }
+                let displayTimestamp = 'just now';
+                if (post.createdAt) {
+                  try {
+                    if (typeof post.createdAt?.toDate === 'function') {
+                      displayTimestamp = formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true });
+                    } else if (post.createdAt?._seconds) {
+                      displayTimestamp = formatDistanceToNow(new Date(post.createdAt._seconds * 1000), { addSuffix: true });
+                    } else if (typeof post.createdAt === 'string') {
+                      displayTimestamp = formatDistanceToNow(new Date(post.createdAt), { addSuffix: true });
+                    } else if (post.createdAt instanceof Date) {
+                      displayTimestamp = formatDistanceToNow(post.createdAt, { addSuffix: true });
+                    }
+                  } catch (dateErr) {
+                    displayTimestamp = post.timestamp || 'recently';
+                  }
+                } else if (post.timestamp) {
+                  displayTimestamp = post.timestamp;
+                }
 
-          return {
-            id: postDoc.id,
-            ...post,
-            author: authorIsPrivate ? 'Anonymous Member' : (post.authorName || post.author || 'Community Member'),
-            authorAvatar: authorIsPrivate ? '' : (post.authorAvatar || ''),
-            timestamp: displayTimestamp,
-            image: post.image || null,
-            videoUrl: post.videoUrl || null,
-            likedBy: post.likedBy || [],
-            communityId: post.communityId || communityId,
-            commentCount: post.commentCount || 0,
-            likes: post.likes || (post.likedBy?.length || 0),
-          } as Post;
-        } catch (postErr) {
-          console.warn("Error parsing post doc:", postDoc.id, postErr);
-          const raw = postDoc.data();
-          return {
-            id: postDoc.id,
-            author: raw.authorName || raw.author || 'Community Member',
-            authorAvatar: raw.authorAvatar || '',
-            content: raw.content || '',
-            timestamp: 'just now',
-            communityId: raw.communityId || communityId,
-            likes: 0,
-            comments: 0,
-            likedBy: [],
-          } as Post;
+                const resolvedCommId = post.communityId || cid;
+                return {
+                  id: postDoc.id,
+                  ...post,
+                  author: authorIsPrivate ? 'Anonymous Member' : (post.authorName || post.author || 'Community Member'),
+                  authorAvatar: authorIsPrivate ? '' : (post.authorAvatar || ''),
+                  timestamp: displayTimestamp,
+                  image: post.image || null,
+                  videoUrl: post.videoUrl || null,
+                  likedBy: post.likedBy || [],
+                  communityId: resolvedCommId,
+                  originCommunityName: scopeIds.length > 1 ? getCommunityName(resolvedCommId) : null,
+                  commentCount: post.commentCount || 0,
+                  likes: post.likes || (post.likedBy?.length || 0),
+                  _sortMs: getRawSortMs(post.createdAt),
+                } as Post & { _sortMs?: number };
+              } catch (postErr) {
+                console.warn('Error parsing post doc:', postDoc.id, postErr);
+                const raw = postDoc.data();
+                const resolvedCommId = raw.communityId || cid;
+                return {
+                  id: postDoc.id,
+                  author: raw.authorName || raw.author || 'Community Member',
+                  authorId: raw.authorId || '',
+                  authorAvatar: raw.authorAvatar || '',
+                  content: raw.content || '',
+                  timestamp: 'just now',
+                  communityId: resolvedCommId,
+                  originCommunityName: scopeIds.length > 1 ? getCommunityName(resolvedCommId) : null,
+                  likes: 0,
+                  comments: 0,
+                  likedBy: [],
+                  _sortMs: getRawSortMs(raw.createdAt),
+                } as Post & { _sortMs?: number };
+              }
+            })
+          );
+
+          perCommPosts.set(cid, postsData);
+          recomputeMerged();
+          if (pendingInitial > 0) {
+            pendingInitial -= 1;
+            if (pendingInitial === 0) setPostsLoading(false);
+          }
+        },
+        (error) => {
+          console.warn('Could not subscribe to Firestore posts (using local/fallback):', error);
+          perCommPosts.set(cid, []);
+          recomputeMerged();
+          if (pendingInitial > 0) {
+            pendingInitial -= 1;
+            if (pendingInitial === 0) setPostsLoading(false);
+          }
         }
-      }));
-
-      setPosts(postsData);
-      setPostsLoading(false);
-    }, (error) => {
-      console.warn("Could not subscribe to Firestore posts (using local/fallback):", error);
-      setPostsLoading(false);
+      );
     });
 
-    return () => unsubscribe();
-  }, [communityId, db]);
+    return () => {
+      unsubs.forEach((u: () => void) => u());
+    };
+  }, [scopeIdsKey, db, getCommunityName]);
 
   const allPosts = React.useMemo(() => {
     const merged = [...localDemoPosts, ...posts];
@@ -237,6 +291,9 @@ export default function FeedPage() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl px-4 md:px-0">
             Community Feed
           </h1>
+          <div className="px-4 md:px-0">
+            <CommunityNetworkScopeBar communityId={communityId} />
+          </div>
           <div className="px-4 md:px-0">
             <CreatePostForm communityId={communityId} />
           </div>

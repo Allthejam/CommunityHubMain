@@ -14,6 +14,8 @@ import { collection, query, where } from "firebase/firestore";
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
 import { mockWhatsOn } from "@/lib/mock-data";
 import { shuffleArray } from "@/lib/utils";
+import { useCommunityNetwork } from "@/hooks/use-community-network";
+import { NetworkOriginBadge } from "@/components/community-network-banner";
 
 import {
   Dialog,
@@ -42,6 +44,8 @@ type WhatsonItem = {
   phone?: string;
   scope?: 'in' | 'around';
   areaName?: string;
+  communityId?: string;
+  status?: string;
 };
 
 
@@ -157,7 +161,7 @@ const WhatsonDialogContent = ({ item }: { item: WhatsonItem }) => {
 };
 
 
-const WhatsonCard = ({ item }: { item: WhatsonItem }) => (
+const WhatsonCard = ({ item, originCommunityName }: { item: WhatsonItem; originCommunityName?: string | null }) => (
     <Dialog>
         <DialogTrigger asChild>
             <Card className="flex flex-col overflow-hidden cursor-pointer hover:shadow-lg transition-shadow">
@@ -182,6 +186,7 @@ const WhatsonCard = ({ item }: { item: WhatsonItem }) => (
                                     In Town
                                 </Badge>
                             )}
+                            <NetworkOriginBadge communityName={originCommunityName} />
                         </div>
                     </div>
                 </CardHeader>
@@ -218,6 +223,7 @@ export function WhatsonFeed({
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
   const demoPrefix = isDemo ? '/demo' : '';
   const activeCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : communityId;
+  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(activeCommunityId);
 
   const [localDemoItems, setLocalDemoItems] = React.useState<WhatsonItem[]>([]);
 
@@ -234,17 +240,27 @@ export function WhatsonFeed({
   }, [isDemo, activeCommunityId]);
 
   const whatsonQuery = useMemoFirebase(() => {
-    if (!activeCommunityId || !db) {
+    if (!activeCommunityId || !db || effectiveCommunityIds.length === 0) {
       return null;
+    }
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "whatson"),
+        where("communityId", "in", effectiveCommunityIds)
+      );
     }
     return query(
       collection(db, "whatson"),
       where("communityId", "==", activeCommunityId),
       where("status", "in", ["Active", "Live", "approved"])
     );
-  }, [db, activeCommunityId]);
+  }, [db, activeCommunityId, isCollectiveView, effectiveCommunityIds]);
 
-  const { data: whatsonItems, isLoading: itemsLoading } = useCollection<WhatsonItem>(whatsonQuery);
+  const { data: rawWhatsonItems, isLoading: itemsLoading } = useCollection<WhatsonItem>(whatsonQuery);
+  const whatsonItems = React.useMemo(
+    () => (rawWhatsonItems || []).filter((i) => !i.status || ["Active", "Live", "approved"].includes(i.status)),
+    [rawWhatsonItems]
+  );
   
   const [shuffledItems, setShuffledItems] = React.useState<WhatsonItem[]>([]);
 
@@ -325,8 +341,8 @@ export function WhatsonFeed({
         </div>
         <CardTitle className="text-xl sm:text-2xl font-bold tracking-tight">
           {isAround
-            ? `Explore Around & Nearby ${communityName || ''}`
-            : `What's On in ${communityName || 'the Community'}`}
+            ? `Explore Around & Nearby ${isCollectiveView && networkName ? networkName : (communityName || '')}`
+            : `What's On in ${isCollectiveView && networkName ? networkName : (communityName || 'the Community')}`}
         </CardTitle>
         <CardDescription className="text-sm text-muted-foreground">
           {isAround
@@ -337,7 +353,11 @@ export function WhatsonFeed({
       <CardContent>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
             {itemsToDisplay.slice(0, 3).map(item => (
-                <WhatsonCard key={item.id} item={item} />
+                <WhatsonCard
+                    key={item.id}
+                    item={item}
+                    originCommunityName={isCollectiveView ? getCommunityName(item.communityId) : null}
+                />
             ))}
         </div>
       </CardContent>

@@ -25,7 +25,9 @@ import {
   BookOpen,
   Store,
   MessageSquare,
-  Clock
+  Clock,
+  Network,
+  ArrowLeftRight
 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -36,6 +38,7 @@ import { updateUserFavouriteCommunitiesAction, returnToHomeCommunityAction } fro
 import { clearVisitedCommunity } from '@/hooks/use-active-community-id';
 import { Badge } from './ui/badge';
 import { CommunityWeatherAlertStrip } from './community-weather-alert';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
 
 interface WelcomeCardsProps {
   activeCommunityId?: string | null;
@@ -65,6 +68,87 @@ export function WelcomeCards({ activeCommunityId, activeCommunity }: WelcomeCard
   const effectiveCommunityName = activeCommunity?.name || (effectiveCommunityId === homeCommunityId ? homeCommunityName : 'Visiting Community');
   
   const isVisiting = Boolean(effectiveCommunityId && homeCommunityId && effectiveCommunityId !== homeCommunityId);
+
+  const {
+    isInNetwork,
+    networkName,
+    memberCommunities,
+    otherCommunities,
+    isCollectiveView,
+    enableCollectiveView,
+    disableCollectiveView,
+  } = useCommunityNetwork(effectiveCommunityId, activeCommunity);
+
+  const renderCollectiveNetworkCallout = () => {
+    if (!isInNetwork || !networkName) return null;
+    const partnerNames = otherCommunities.slice(0, 3).map((m) => m.name).join(', ');
+    const moreCount = Math.max(0, otherCommunities.length - 3);
+
+    return (
+      <div
+        className={cn(
+          'p-3 rounded-lg border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+          isCollectiveView
+            ? 'bg-teal-50/70 border-teal-400/50 dark:bg-teal-950/30 dark:border-teal-700'
+            : 'bg-muted/40 border-border/80'
+        )}
+      >
+        <div className="flex items-start gap-2.5 min-w-0">
+          <Network className="h-4 w-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+          <div className="text-xs space-y-0.5 min-w-0">
+            {isCollectiveView ? (
+              <>
+                <div className="font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
+                  <span>Showing collective group: <strong>{networkName}</strong></span>
+                  <Badge variant="outline" className="border-teal-400/50 text-teal-700 dark:text-teal-300 text-[10px] py-0 px-1.5">
+                    {memberCommunities.length} communities
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-snug">
+                  Includes {memberCommunities.map((m) => m.name).join(', ')}.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-foreground">
+                  This community is part of a larger community group:{' '}
+                  <strong className="text-teal-700 dark:text-teal-300">{networkName}</strong>
+                </p>
+                <p className="text-[11px] text-muted-foreground leading-snug">
+                  Linked with {partnerNames}
+                  {moreCount > 0 ? ` + ${moreCount} more` : ''}. Would you like to see the collective group?
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+
+        {isCollectiveView ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={disableCollectiveView}
+            className="h-7 px-3 text-xs font-semibold shrink-0 gap-1.5"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" />
+            <span>{effectiveCommunityName} Only</span>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={enableCollectiveView}
+            className="h-7 px-3 text-xs font-semibold shrink-0 gap-1.5 border-teal-500/40 text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950/40"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+            <span>View Collective Group</span>
+          </Button>
+        )}
+      </div>
+    );
+  };
 
   // Real-time Emergency Plan Subscription for Active Alert Status
   const emergencyPlanRef = useMemoFirebase(() => {
@@ -255,6 +339,8 @@ export function WelcomeCards({ activeCommunityId, activeCommunity }: WelcomeCard
                 You are currently exploring <strong>{effectiveCommunityName}</strong>. As a visitor, you can browse independent local businesses, check upcoming events, read public notices, and view what&apos;s on.
               </p>
 
+              {renderCollectiveNetworkCallout()}
+
               {/* Quick Discovery Cards for Visiting Community */}
               <div className="grid grid-cols-3 gap-2">
                 <Link
@@ -314,9 +400,12 @@ export function WelcomeCards({ activeCommunityId, activeCommunity }: WelcomeCard
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Stay informed with local news, events, announcements, and local services in <strong>{effectiveCommunityName}</strong>.
-            </p>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Stay informed with local news, events, announcements, and local services in <strong>{effectiveCommunityName}</strong>.
+              </p>
+              {renderCollectiveNetworkCallout()}
+            </div>
           )}
         </CardContent>
         {hasActiveParticipation && (

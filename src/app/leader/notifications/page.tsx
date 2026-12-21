@@ -20,6 +20,7 @@ import {
     Key,
     Gavel,
     ShoppingCart,
+    Network,
 } from "lucide-react"
 import { collection, query, where, onSnapshot, doc, updateDoc, orderBy } from "firebase/firestore";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
@@ -80,6 +81,10 @@ const TypeIcon = ({ type }: { type: NotificationType }) => {
         case "New Order":
         case "Order Update":
             return <ShoppingCart className="h-5 w-5 text-green-600" />;
+        case "Community Network":
+        case "Community Network Invite":
+        case "Community Network Request":
+            return <Network className="h-5 w-5 text-teal-600" />;
         default:
             return <BellRing className="h-5 w-5 text-muted-foreground" />;
     }
@@ -135,6 +140,11 @@ const NotificationRow = React.memo(({ notification, onUpdateStatus }: { notifica
                 case 'New Order':
                 case 'Order Update':
                     path = '/business/orders';
+                    break;
+                case 'Community Network':
+                case 'Community Network Invite':
+                case 'Community Network Request':
+                    path = '/leader/community-network';
                     break;
                 default:
                     break;
