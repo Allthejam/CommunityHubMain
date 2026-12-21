@@ -102,6 +102,10 @@ export function canAccessChat(profile: any): boolean {
   return getChatTier(profile) !== 'basic';
 }
 
+export function canBrowseChatDirectory(profile: any): boolean {
+  return getChatTier(profile) !== 'basic';
+}
+
 export function canContactPlatformSupport(profile: any): boolean {
   const tier = getChatTier(profile);
   return (

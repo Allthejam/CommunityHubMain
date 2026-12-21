@@ -47,6 +47,8 @@ import {
   Bell,
   Mail,
   ShieldCheck,
+  ShoppingCart,
+  HeartHandshake,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -62,6 +64,7 @@ import EmojiPicker, { Theme as EmojiTheme } from "emoji-picker-react";
 import { sendPushNotificationAction } from '@/lib/actions/notificationActions';
 import {
   canAccessChat,
+  canBrowseChatDirectory,
   canChatWithTarget,
   canContactPlatformSupport,
   getActiveCommunityId,
@@ -294,7 +297,7 @@ export function ChatPageContent() {
     };
 
     React.useEffect(() => {
-        if (!user || !db || !userProfile || !canAccessChat(userProfile)) {
+        if (!user || !db || !userProfile) {
             setLoadingConversations(false);
             setTeamMembers([]);
             return;
@@ -338,6 +341,15 @@ export function ChatPageContent() {
             setConversations(filteredConvos);
             setLoadingConversations(false);
         });
+
+        // Basic users only have access to their active item/listing inquiry threads — never load a user directory!
+        if (!canBrowseChatDirectory(userProfile)) {
+            setTeamMembers([]);
+            return () => {
+                unsubscribeConvos();
+                unsubscribeReadStatus();
+            };
+        }
         
         const activeCommId = getActiveCommunityId(userProfile);
         if (!activeCommId) {
@@ -1017,7 +1029,7 @@ export function ChatPageContent() {
       );
     }
 
-    if (!user || !canAccessChat(userProfile)) {
+    if (!user) {
       return (
         <div className="container mx-auto max-w-lg py-16 px-4">
           <Card className="border-t-4 border-t-primary shadow-md text-center">
@@ -1025,17 +1037,14 @@ export function ChatPageContent() {
               <div className="mx-auto w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
                 <Lock className="h-6 w-6" />
               </div>
-              <CardTitle className="text-xl font-black">Back-Office &amp; Admin Chat Only</CardTitle>
+              <CardTitle className="text-xl font-black">Sign In to View Your Messages</CardTitle>
               <CardDescription className="text-sm leading-relaxed">
-                Direct chat is reserved for Community Leaders, Back-Office partners (Businesses, Couriers, Reporters, Police Liaisons, Regional, National &amp; Enterprise accounts), and our HQ Admin Team.
+                Please sign in to read or reply to your Buy, Swap &amp; Sell, Lost &amp; Found, or community messages.
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Need to reach your Community Leader or the Community Hub team? Please use our Contact page and we&apos;ll get right back to you.
-            </CardContent>
             <CardFooter className="flex flex-wrap justify-center gap-3 pt-2">
               <Button asChild>
-                <Link href="/contact">Open Contact Form</Link>
+                <Link href="/">Sign In</Link>
               </Button>
               <Button asChild variant="outline">
                 <Link href="/home">Back to Home</Link>
@@ -1047,6 +1056,7 @@ export function ChatPageContent() {
     }
     
     const chatTier = getChatTier(userProfile);
+    const isBasicInquiryOnly = chatTier === 'basic';
     const tierBanner =
       chatTier === 'staff_admin'
         ? {
@@ -1072,13 +1082,21 @@ export function ChatPageContent() {
                 caveat:
                   'Use this hub to message Community Leaders in your linked communities (where applicable) or contact Platform Administration directly.',
               }
-            : {
-                gradient: 'from-teal-600 via-sky-600 to-indigo-600',
-                badge: 'Back-Office Direct Messaging',
-                title: 'Back-Office Communications Hub',
-                caveat:
-                  'Because your account includes Back-Office access, you can message your Community Leader(s) directly here. Need to contact Platform Administration? Please use the Contact page.',
-              };
+            : chatTier === 'community_backoffice'
+              ? {
+                  gradient: 'from-teal-600 via-sky-600 to-indigo-600',
+                  badge: 'Back-Office Direct Messaging',
+                  title: 'Back-Office Communications Hub',
+                  caveat:
+                    'Because your account includes Back-Office access, you can message your Community Leader(s) directly here. Need to contact Platform Administration? Please use the Contact page.',
+                }
+              : {
+                  gradient: 'from-purple-600 via-indigo-600 to-teal-600',
+                  badge: 'Listing & Item Inquiries',
+                  title: 'Marketplace & Lost and Found Inbox',
+                  caveat:
+                    'This private inbox holds your active 1-to-1 threads from Buy, Swap & Sell and Lost & Found items. Need to reach your Community Leader or Platform Support? Please use the Contact page.',
+                };
 
     const getRoleBadgeClass = (label?: string) => {
       if (!label) return 'bg-slate-100 text-slate-700';
@@ -1121,14 +1139,40 @@ export function ChatPageContent() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <Button
-                  size="sm"
-                  onClick={() => switchPage('search')}
-                  className="bg-white text-slate-900 hover:bg-white/90 font-bold text-xs shadow-xs gap-1.5"
-                >
-                  <UserPlus className="h-3.5 w-3.5 text-teal-600" />
-                  {chatTier === 'community_backoffice' ? 'Message Community Leader' : 'Browse Directory'}
-                </Button>
+                {isBasicInquiryOnly ? (
+                  <>
+                    <Button
+                      asChild
+                      size="sm"
+                      className="bg-white text-slate-900 hover:bg-white/90 font-bold text-xs shadow-xs gap-1.5"
+                    >
+                      <Link href="/marketplace">
+                        <ShoppingCart className="h-3.5 w-3.5 text-purple-600" />
+                        Buy, Swap &amp; Sell
+                      </Link>
+                    </Button>
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="bg-white/15 border-white/35 text-white hover:bg-white/25 font-bold text-xs gap-1.5"
+                    >
+                      <Link href="/lost-and-found">
+                        <HeartHandshake className="h-3.5 w-3.5" />
+                        Lost &amp; Found
+                      </Link>
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => switchPage('search')}
+                    className="bg-white text-slate-900 hover:bg-white/90 font-bold text-xs shadow-xs gap-1.5"
+                  >
+                    <UserPlus className="h-3.5 w-3.5 text-teal-600" />
+                    {chatTier === 'community_backoffice' ? 'Message Community Leader' : 'Browse Directory'}
+                  </Button>
+                )}
                 {canContactPlatformSupport(userProfile) ? (
                   <Button
                     size="sm"
@@ -1148,7 +1192,7 @@ export function ChatPageContent() {
                   >
                     <Link href="/contact">
                       <Mail className="h-3.5 w-3.5" />
-                      Contact Platform Admin
+                      Contact Page
                     </Link>
                   </Button>
                 )}
@@ -1161,16 +1205,20 @@ export function ChatPageContent() {
                 <div className="flex items-center gap-1.5">
                     <Button variant="ghost" size="sm" onClick={() => switchPage('main')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'main' && "bg-indigo-600 text-white hover:bg-indigo-700 hover:text-white shadow-xs font-bold")} title="Recent Chats">
                         <MessageSquare className="h-4 w-4" />
-                        <span>Inbox</span>
+                        <span>{isBasicInquiryOnly ? 'My Inquiries' : 'Inbox'}</span>
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => switchPage('search')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'search' && "bg-teal-600 text-white hover:bg-teal-700 hover:text-white shadow-xs font-bold")} title="Contacts Directory">
-                        <UserPlus className="h-4 w-4" />
-                        <span>Directory ({teamMembers.length})</span>
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => switchPage('groups')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'groups' && "bg-violet-600 text-white hover:bg-violet-700 hover:text-white shadow-xs font-bold")} title="Group Chats">
-                        <Users className="h-4 w-4" />
-                        <span>Groups</span>
-                    </Button>
+                    {!isBasicInquiryOnly && (
+                      <>
+                        <Button variant="ghost" size="sm" onClick={() => switchPage('search')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'search' && "bg-teal-600 text-white hover:bg-teal-700 hover:text-white shadow-xs font-bold")} title="Contacts Directory">
+                            <UserPlus className="h-4 w-4" />
+                            <span>Directory ({teamMembers.length})</span>
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => switchPage('groups')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'groups' && "bg-violet-600 text-white hover:bg-violet-700 hover:text-white shadow-xs font-bold")} title="Group Chats">
+                            <Users className="h-4 w-4" />
+                            <span>Groups</span>
+                        </Button>
+                      </>
+                    )}
                     <Button variant="ghost" size="sm" onClick={() => switchPage('favorites')} className={cn("gap-1.5 font-medium text-xs rounded-xl transition-all", currentPage === 'favorites' && "bg-amber-500 text-slate-950 hover:bg-amber-600 hover:text-slate-950 shadow-xs font-bold")} title="Starred Chats">
                         <Star className="h-4 w-4" />
                         <span>Starred</span>
@@ -1181,12 +1229,14 @@ export function ChatPageContent() {
                     </Button>
                 </div>
                 
-                <div className="flex items-center gap-2 shrink-0 ml-2">
-                    <Button size="sm" className="gap-1.5 text-xs font-bold shadow-xs bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-700 hover:to-teal-700 text-white rounded-xl" onClick={() => setOpenNewChatDialog(true)}>
-                        <PlusCircle className="h-4 w-4" />
-                        <span>New Group</span>
-                    </Button>
-                </div>
+                {!isBasicInquiryOnly && (
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                      <Button size="sm" className="gap-1.5 text-xs font-bold shadow-xs bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-700 hover:to-teal-700 text-white rounded-xl" onClick={() => setOpenNewChatDialog(true)}>
+                          <PlusCircle className="h-4 w-4" />
+                          <span>New Group</span>
+                      </Button>
+                  </div>
+                )}
             </nav>
              <main className="flex-1 flex overflow-hidden relative">
                 <aside id="sidebarPanel" ref={sidebarRef} className={cn("w-full md:w-80 bg-white border-r border-slate-200 flex flex-col transition-all duration-300 flex-shrink-0 z-30", (currentChatId || provisionalConversation) && "hidden md:flex")}
@@ -1207,6 +1257,16 @@ export function ChatPageContent() {
                         </div>
                     </div>
                     <div id="sidebarList" className="flex-1 overflow-y-auto min-h-0 custom-scrollbar overscroll-contain">
+                        {currentPage === 'main' && sortedConversations.length === 0 && !loadingConversations && (
+                            <div className="p-6 text-center text-xs text-muted-foreground space-y-2">
+                                <p className="font-semibold text-foreground">No active conversations yet</p>
+                                <p>
+                                  {isBasicInquiryOnly
+                                    ? 'When you contact a seller on Buy, Swap & Sell or message someone on Lost & Found, your thread will appear here.'
+                                    : 'Select a contact from the Directory to start a conversation.'}
+                                </p>
+                            </div>
+                        )}
                         {currentPage === 'main' && sortedConversations.map((item) => (
                             <ContextMenu key={item.id}>
                                 <ContextMenuTrigger>
@@ -1309,6 +1369,7 @@ export function ChatPageContent() {
                             </>
                         )}
                     </div>
+                    {!isBasicInquiryOnly && (
                     <CardFooter className="p-2 border-t flex flex-col gap-2">
                         <Dialog open={openNewChatDialog} onOpenChange={setOpenNewChatDialog}>
                             <DialogTrigger asChild>
@@ -1373,6 +1434,7 @@ export function ChatPageContent() {
                             </Button>
                         )}
                     </CardFooter>
+                    )}
                 </aside>
                  <div id="resizer" className="hidden md:block" onMouseDown={handleMouseDown}></div>
                 <section id="chatWindow" className={cn("flex-1 flex flex-col absolute inset-0 md:relative z-40 bg-white md:bg-slate-50 min-h-0 overflow-hidden", (currentChatId || provisionalConversation) ? 'flex' : 'hidden md:flex')}>
@@ -1557,14 +1619,40 @@ export function ChatPageContent() {
                                     <span>All messages ping the Notification Center, mobile &amp; PC</span>
                                 </div>
                                 <div className="flex flex-wrap justify-center gap-2 pt-1">
-                                    <Button
-                                      size="sm"
-                                      onClick={() => switchPage('search')}
-                                      className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold text-xs gap-1.5"
-                                    >
-                                      <UserPlus className="h-3.5 w-3.5" />
-                                      Open Contacts Directory
-                                    </Button>
+                                    {isBasicInquiryOnly ? (
+                                      <>
+                                        <Button
+                                          asChild
+                                          size="sm"
+                                          className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xs gap-1.5"
+                                        >
+                                          <Link href="/marketplace">
+                                            <ShoppingCart className="h-3.5 w-3.5" />
+                                            Browse Buy, Swap &amp; Sell
+                                          </Link>
+                                        </Button>
+                                        <Button
+                                          asChild
+                                          size="sm"
+                                          variant="outline"
+                                          className="font-bold text-xs gap-1.5"
+                                        >
+                                          <Link href="/lost-and-found">
+                                            <HeartHandshake className="h-3.5 w-3.5" />
+                                            Browse Lost &amp; Found
+                                          </Link>
+                                        </Button>
+                                      </>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        onClick={() => switchPage('search')}
+                                        className="bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold text-xs gap-1.5"
+                                      >
+                                        <UserPlus className="h-3.5 w-3.5" />
+                                        Open Contacts Directory
+                                      </Button>
+                                    )}
                                     {canContactPlatformSupport(userProfile) ? (
                                       <Button
                                         size="sm"

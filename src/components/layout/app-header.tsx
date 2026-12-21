@@ -528,6 +528,12 @@ export default function AppHeader() {
                               <span>My Orders</span>
                           </Link>
                       </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                          <Link href="/chat">
+                              <MessagesSquare className="mr-2 h-4 w-4" />
+                              <span>{canAccessChat(userProfile) ? 'Messages & Chat' : 'My Inquiries'}</span>
+                          </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                      {dashboards.length > 0 && (
                           <DropdownMenuGroup>

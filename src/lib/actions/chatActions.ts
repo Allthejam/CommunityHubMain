@@ -60,11 +60,15 @@ export async function findOrCreateChatForItem(params: {
     const userData = userDoc.data()!;
     const sellerData = sellerDoc.data()!;
     
-    // We need the communityId to scope the conversation
-    const communityId = sellerData.communityId;
-    if (!communityId) {
-        return { success: false, error: 'Seller is not associated with a community.' };
-    }
+    // Resolve communityId safely across primaryHomeCommunityId / homeCommunityId / communityId
+    const communityId =
+      sellerData.primaryHomeCommunityId ||
+      sellerData.homeCommunityId ||
+      sellerData.communityId ||
+      userData.primaryHomeCommunityId ||
+      userData.homeCommunityId ||
+      userData.communityId ||
+      'N3SarfGXPLxBI7XcsinX';
 
     const newConversationData = {
       name: `${userData.name} / ${sellerData.name}`,
