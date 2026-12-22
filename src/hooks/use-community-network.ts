@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { doc, collection, query, onSnapshot, QueryConstraint } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useUser } from '@/firebase';
 import { ensureStrictInviteAcceptanceAction } from '@/lib/actions/communityNetworkActions';
 
 export const COLLECTIVE_NETWORK_STORAGE_KEY = 'collectiveNetworkViewId';
@@ -179,15 +179,25 @@ export function useMultiCommunitySubcollection<T = any>(
   communityIds: string[],
   subcollectionName: string,
   buildConstraints?: () => QueryConstraint[],
-  enabled: boolean = true
+  enabled: boolean = true,
+  refreshNonce: number = 0
 ) {
   const db = useFirestore();
+  const { user, isUserLoading } = useUser();
   const [data, setData] = useState<(T & { id: string; communityId: string })[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [hasPermissionError, setHasPermissionError] = useState<boolean>(false);
 
   const idsKey = useMemo(() => [...communityIds].filter(Boolean).sort().join(','), [communityIds]);
 
   useEffect(() => {
+    // Wait for Firebase Auth to finish restoring user session before attaching subcollection listeners
+    // (otherwise rules with `allow read: if isSignedIn()` reject the listener permanently on mount!)
+    if (isUserLoading) {
+      setIsLoading(true);
+      return;
+    }
+
     const validIds = idsKey ? idsKey.split(',').filter(Boolean) : [];
     if (!enabled || !db || validIds.length === 0) {
       setData([]);
@@ -196,6 +206,7 @@ export function useMultiCommunitySubcollection<T = any>(
     }
 
     setIsLoading(true);
+    setHasPermissionError(false);
     const perCommDocs = new Map<string, (T & { id: string; communityId: string })[]>();
     let pendingInitial = validIds.length;
 
@@ -227,6 +238,7 @@ export function useMultiCommunitySubcollection<T = any>(
         },
         (err) => {
           console.warn(`Subcollection ${subcollectionName} listener warning for ${cid}:`, err);
+          setHasPermissionError(true);
           perCommDocs.set(cid, []);
           recomputeMerged();
           if (pendingInitial > 0) {
@@ -240,7 +252,7 @@ export function useMultiCommunitySubcollection<T = any>(
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [db, idsKey, subcollectionName, enabled]);
+  }, [db, idsKey, subcollectionName, enabled, isUserLoading, user?.uid, refreshNonce]);
 
-  return { data, isLoading };
+  return { data, isLoading, hasPermissionError };
 }

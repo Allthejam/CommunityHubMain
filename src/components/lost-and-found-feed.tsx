@@ -26,8 +26,7 @@ export function LostAndFoundFeed({ communityId }: { communityId: string | null }
     }
     return query(
         collection(db, "lostAndFound"),
-        where("communityId", "==", communityId),
-        where("status", "==", "active")
+        where("communityId", "==", communityId)
     );
   }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
   

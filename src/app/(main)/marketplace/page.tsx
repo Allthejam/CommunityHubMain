@@ -46,7 +46,12 @@ import {
 import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, query, where, doc, Timestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { createMarketplaceListingAction, deleteMarketplaceListingAction } from '@/lib/actions/marketplaceActions';
+import {
+  createMarketplaceListingAction,
+  deleteMarketplaceListingAction,
+  getMarketplaceListingsAction,
+  getMarketplaceListingsForCommunitiesAction,
+} from '@/lib/actions/marketplaceActions';
 import { findOrCreateChatForItem } from '@/lib/actions/chatActions';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
@@ -64,12 +69,63 @@ type MarketplaceItem = {
   listingType: 'For Sale' | 'To Swap' | 'Free' | 'Looking For';
   price?: number;
   image?: string;
+  status?: string;
   createdAt: any;
   expiresAt: any;
   communityId?: string;
 };
 
-const ItemForm = ({ onSave }: { onSave: () => void }) => {
+async function compressImageFile(file: File, maxDim = 1200, quality = 0.8): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file'));
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      if (typeof window === 'undefined') {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new window.Image();
+      img.onerror = () => resolve(dataUrl);
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(dataUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+const ItemForm = ({
+  onSave,
+  activeCommunityId,
+}: {
+  onSave: (createdItem?: MarketplaceItem, postedType?: MarketplaceItem['listingType']) => void;
+  activeCommunityId?: string | null;
+}) => {
   const { user } = useUser();
   const db = useFirestore();
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
@@ -91,56 +147,73 @@ const ItemForm = ({ onSave }: { onSave: () => void }) => {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const handleSubmit = async () => {
-    const effectiveCommunityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
+    const effectiveCommunityId =
+      activeCommunityId ||
+      (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+      userProfile?.primaryHomeCommunityId ||
+      userProfile?.homeCommunityId ||
+      userProfile?.communityId ||
+      (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
     const effectiveUserId = user?.uid || (isDemo ? 'demo-personal' : null);
-    const effectiveUserName = userProfile?.name || (isDemo ? 'Demo Resident' : null);
+    const effectiveUserName = userProfile?.name || user?.displayName || (isDemo ? 'Demo Resident' : null);
 
     if (!effectiveUserId || !effectiveCommunityId) {
       toast({ title: 'Error', description: 'You must be logged in to a community.', variant: 'destructive' });
       return;
     }
-    if (!title || !description) {
+    if (!title.trim() || !description.trim()) {
       toast({ title: 'Error', description: 'Title and description are required.', variant: 'destructive' });
       return;
     }
 
     setIsSubmitting(true);
-    const result = await createMarketplaceListingAction({
-      ownerId: effectiveUserId,
-      ownerName: effectiveUserName || 'Demo Resident',
-      ownerAvatar: userProfile?.avatar || '',
-      communityId: effectiveCommunityId,
-      title,
-      description,
-      listingType,
-      price: listingType === 'For Sale' ? parseFloat(price) || 0 : 0,
-      image,
-    });
-    setIsSubmitting(false);
+    try {
+      const result = await createMarketplaceListingAction({
+        ownerId: effectiveUserId,
+        ownerName: effectiveUserName || 'Community Member',
+        ownerAvatar: userProfile?.avatar || '',
+        communityId: effectiveCommunityId,
+        title: title.trim(),
+        description: description.trim(),
+        listingType,
+        price: listingType === 'For Sale' ? parseFloat(price) || 0 : 0,
+        image,
+      });
 
-    if (result.success) {
-      if (isDemo && typeof window !== 'undefined') {
-        const key = `demo_marketplace_${effectiveCommunityId}`;
-        const existing = JSON.parse(sessionStorage.getItem(key) || '[]');
-        const newItem = {
-          id: `demo-${Date.now()}`,
-          ownerId: effectiveUserId,
-          ownerName: effectiveUserName || 'Demo Resident',
-          title,
-          description,
-          listingType,
-          price: listingType === 'For Sale' ? parseFloat(price) || 0 : 0,
-          image,
-          createdAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 21 * 86400000).toISOString(),
-        };
-        sessionStorage.setItem(key, JSON.stringify([newItem, ...existing]));
-        window.dispatchEvent(new CustomEvent('demo_marketplace_updated'));
+      if (result.success) {
+        if (isDemo && typeof window !== 'undefined') {
+          const key = `demo_marketplace_${effectiveCommunityId}`;
+          const existing = JSON.parse(sessionStorage.getItem(key) || '[]');
+          const newItem = result.item || {
+            id: `demo-${Date.now()}`,
+            ownerId: effectiveUserId,
+            ownerName: effectiveUserName || 'Demo Resident',
+            communityId: effectiveCommunityId,
+            title: title.trim(),
+            description: description.trim(),
+            listingType,
+            price: listingType === 'For Sale' ? parseFloat(price) || 0 : 0,
+            image,
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 21 * 86400000).toISOString(),
+          };
+          sessionStorage.setItem(key, JSON.stringify([newItem, ...existing]));
+          window.dispatchEvent(new CustomEvent('demo_marketplace_updated'));
+        }
+        const submittedType = listingType;
+        setTitle('');
+        setDescription('');
+        setPrice('');
+        setImage(null);
+        toast({ title: 'Success', description: 'Your listing has been posted.' });
+        onSave(result.item as MarketplaceItem | undefined, submittedType);
+      } else {
+        toast({ title: 'Error', description: result.error || 'Could not post listing.', variant: 'destructive' });
       }
-      toast({ title: 'Success', description: 'Your listing has been posted.' });
-      onSave(); // Close dialog on success
-    } else {
-      toast({ title: 'Error', description: result.error, variant: 'destructive' });
+    } catch (err: any) {
+      toast({ title: 'Error', description: err?.message || 'Could not post listing.', variant: 'destructive' });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -180,18 +253,25 @@ const ItemForm = ({ onSave }: { onSave: () => void }) => {
         <Label>Image (Optional)</Label>
         {image ? (
           <div className="relative w-32 h-32">
-            <Image src={image} alt="Preview" fill style={{ objectFit: 'cover' }} className="rounded-md border" />
+            <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} style={{ objectFit: 'cover' }} className="rounded-md border" />
             <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6" onClick={() => setImage(null)}><X className="h-4 w-4" /></Button>
           </div>
         ) : (
-          <Input type="file" accept="image/*" onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) {
-              const reader = new FileReader();
-              reader.onloadend = () => setImage(reader.result as string);
-              reader.readAsDataURL(file);
-            }
-          }} />
+          <Input
+            type="file"
+            accept="image/*"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                try {
+                  const compressed = await compressImageFile(file);
+                  setImage(compressed);
+                } catch {
+                  toast({ title: 'Image Error', description: 'Could not process image file.', variant: 'destructive' });
+                }
+              }
+            }}
+          />
         )}
       </div>
       <DialogFooter>
@@ -250,6 +330,12 @@ const MarketplaceItemCard = ({
         if (item.createdAt?.toDate) {
           return formatDistanceToNow(item.createdAt.toDate(), { addSuffix: true });
         }
+        if (typeof item.createdAt?._seconds === 'number') {
+          return formatDistanceToNow(new Date(item.createdAt._seconds * 1000), { addSuffix: true });
+        }
+        if (typeof item.createdAt?.seconds === 'number') {
+          return formatDistanceToNow(new Date(item.createdAt.seconds * 1000), { addSuffix: true });
+        }
         if (typeof item.createdAt === 'string') {
           return formatDistanceToNow(new Date(item.createdAt), { addSuffix: true });
         }
@@ -281,7 +367,7 @@ const MarketplaceItemCard = ({
       <Card className="flex flex-col">
         {item.image && (
           <div className="relative w-full aspect-video">
-            <Image src={item.image} alt={item.title} fill className="object-cover rounded-t-lg" />
+            <Image src={item.image} alt={item.title} fill unoptimized={item.image.startsWith('data:')} className="object-cover rounded-t-lg" />
           </div>
         )}
         <CardHeader>
@@ -328,6 +414,7 @@ const MarketplaceItemCard = ({
 export default function MarketplacePage() {
   const { user, isUserLoading } = useUser();
   const db = useFirestore();
+  const { toast } = useToast();
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
 
@@ -340,24 +427,93 @@ export default function MarketplacePage() {
 
   const communityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
   const [isFormOpen, setIsFormOpen] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState<MarketplaceItem['listingType']>('For Sale');
+  const [refreshNonce, setRefreshNonce] = React.useState(0);
+  const [serverFetchedItems, setServerFetchedItems] = React.useState<MarketplaceItem[]>([]);
+  const [isServerLoading, setIsServerLoading] = React.useState(false);
+  const [deletedKeys, setDeletedKeys] = React.useState<Set<string>>(() => new Set());
   const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
 
   const { data: rawMultiItems, isLoading: itemsLoading } = useMultiCommunitySubcollection<MarketplaceItem>(
     effectiveCommunityIds,
     'marketplace',
     undefined,
-    !isDemo && Boolean(communityId)
+    !isDemo && Boolean(communityId),
+    refreshNonce
   );
+
+  const effectiveIdsKey = React.useMemo(
+    () => [...effectiveCommunityIds].filter(Boolean).sort().join(','),
+    [effectiveCommunityIds]
+  );
+
+  React.useEffect(() => {
+    if (isDemo) return;
+    const cleanIds = effectiveIdsKey ? effectiveIdsKey.split(',').filter(Boolean) : [];
+    if (cleanIds.length === 0) {
+      setServerFetchedItems([]);
+      return;
+    }
+
+    let cancelled = false;
+    setIsServerLoading(true);
+    getMarketplaceListingsForCommunitiesAction(cleanIds)
+      .then((res) => {
+        if (!cancelled && res.success && Array.isArray(res.data)) {
+          setServerFetchedItems(res.data as MarketplaceItem[]);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load server marketplace listings:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setIsServerLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, effectiveIdsKey, refreshNonce]);
 
   const firestoreItems = React.useMemo(() => {
     const now = Date.now();
-    return (rawMultiItems || []).filter((item) => {
-      const rawExp = item.expiresAt;
-      if (!rawExp) return true;
-      const expDate = rawExp?.toDate ? rawExp.toDate() : new Date(rawExp);
-      return isNaN(expDate.getTime()) ? true : expDate.getTime() > now;
-    });
-  }, [rawMultiItems]);
+    const getSortMs = (rawCreatedAt: any): number => {
+      if (!rawCreatedAt) return 0;
+      if (typeof rawCreatedAt?.toDate === 'function') return rawCreatedAt.toDate().getTime();
+      if (typeof rawCreatedAt?._seconds === 'number') return rawCreatedAt._seconds * 1000;
+      if (typeof rawCreatedAt?.seconds === 'number') return rawCreatedAt.seconds * 1000;
+      const d = new Date(rawCreatedAt);
+      return isNaN(d.getTime()) ? 0 : d.getTime();
+    };
+
+    const byKey = new Map<string, MarketplaceItem>();
+    for (const item of serverFetchedItems || []) {
+      const k = `${item.communityId || communityId}_${item.id}`;
+      if (!deletedKeys.has(k)) {
+        byKey.set(k, item);
+      }
+    }
+    for (const item of rawMultiItems || []) {
+      const k = `${item.communityId || communityId}_${item.id}`;
+      if (!deletedKeys.has(k)) {
+        byKey.set(k, item);
+      }
+    }
+
+    return Array.from(byKey.values())
+      .filter((item) => {
+        if (item.status && item.status !== 'active') return false;
+        const rawExp = item.expiresAt;
+        if (!rawExp) return true;
+        const expDate = rawExp?.toDate
+          ? rawExp.toDate()
+          : typeof rawExp?._seconds === 'number'
+            ? new Date(rawExp._seconds * 1000)
+            : new Date(rawExp);
+        return isNaN(expDate.getTime()) ? true : expDate.getTime() > now;
+      })
+      .sort((a, b) => getSortMs(b.createdAt) - getSortMs(a.createdAt));
+  }, [rawMultiItems, serverFetchedItems, deletedKeys, communityId]);
 
   const [demoItems, setDemoItems] = React.useState<MarketplaceItem[]>([]);
   const [isDemoLoading, setIsDemoLoading] = React.useState(false);
@@ -411,11 +567,30 @@ export default function MarketplacePage() {
       const updated = existing.filter(i => i.id !== itemId);
       sessionStorage.setItem(localKey, JSON.stringify(updated));
       setDemoItems(prev => prev.filter(i => i.id !== itemId));
+    } else {
+      const delKey = `${targetCommId}_${itemId}`;
+      setDeletedKeys((prev) => {
+        const next = new Set(prev);
+        next.add(delKey);
+        return next;
+      });
+      setServerFetchedItems((prev) => prev.filter((i) => i.id !== itemId));
     }
-    await deleteMarketplaceListingAction({ communityId: targetCommId, itemId, userId: user?.uid || 'demo-personal' });
-  }
+    const res = await deleteMarketplaceListingAction({ communityId: targetCommId, itemId, userId: user?.uid || 'demo-personal' });
+    if (!res.success && !isDemo) {
+      const delKey = `${targetCommId}_${itemId}`;
+      setDeletedKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(delKey);
+        return next;
+      });
+      toast({ title: 'Error', description: res.error || 'Could not delete item.', variant: 'destructive' });
+    } else if (!isDemo) {
+      setRefreshNonce((n) => n + 1);
+    }
+  };
 
-  const loading = (isUserLoading || profileLoading || itemsLoading || isDemoLoading) && !items?.length;
+  const loading = (isUserLoading || profileLoading || itemsLoading || isServerLoading || isDemoLoading) && !items?.length;
 
   const renderTabContent = (listingType: MarketplaceItem['listingType']) => {
     const filteredItems = items?.filter(item => item.listingType === listingType);
@@ -496,7 +671,22 @@ export default function MarketplacePage() {
                     List an item for sale, swap, free, or wanted. Listings remain active on the community board for 21 days (3 weeks).
                   </DialogDescription>
                 </DialogHeader>
-                <ItemForm onSave={() => setIsFormOpen(false)} />
+                <ItemForm
+                  activeCommunityId={communityId}
+                  onSave={(createdItem, postedType) => {
+                    setIsFormOpen(false);
+                    if (postedType) {
+                      setActiveTab(postedType);
+                    }
+                    if (createdItem && !isDemo) {
+                      setServerFetchedItems((prev) => [
+                        createdItem,
+                        ...prev.filter((i) => i.id !== createdItem.id),
+                      ]);
+                    }
+                    setRefreshNonce((n) => n + 1);
+                  }}
+                />
               </DialogContent>
             </Dialog>
           </div>
@@ -513,7 +703,7 @@ export default function MarketplacePage() {
         </AlertDescription>
       </Alert>
 
-      <Tabs defaultValue="For Sale" className="w-full">
+      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as MarketplaceItem['listingType'])} className="w-full">
         <div className="w-full overflow-x-auto pb-2">
             <TabsList className="inline-grid w-full grid-cols-4 min-w-[550px] md:w-full md:min-w-0">
                 <TabsTrigger value="For Sale" className="transition-all data-[state=active]:font-bold data-[state=active]:text-lg data-[state=active]:border-2 data-[state=active]:border-blue-300 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 dark:data-[state=active]:bg-blue-900/30 dark:data-[state=active]:text-blue-300">For Sale&nbsp;<span className="text-xs">({forSaleCount})</span></TabsTrigger>

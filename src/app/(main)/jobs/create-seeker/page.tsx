@@ -60,72 +60,81 @@ export default function CreateSeekerPage() {
     const [isSubmittingSeeker, setIsSubmittingSeeker] = React.useState(false);
     
     React.useEffect(() => {
-        if (userProfile) {
-            setSeekerName(userProfile.name || '');
-            setSeekerEmail(userProfile.email || '');
+        if (userProfile || user) {
+            setSeekerName((prev) => prev || userProfile?.name || user?.displayName || '');
+            setSeekerEmail((prev) => prev || userProfile?.email || user?.email || '');
         } else if (isDemo) {
-            setSeekerName('Alex Morgan');
-            setSeekerEmail('alex.morgan@example.com');
+            setSeekerName((prev) => prev || 'Alex Morgan');
+            setSeekerEmail((prev) => prev || 'alex.morgan@example.com');
         }
-    }, [userProfile, isDemo]);
+    }, [userProfile, user, isDemo]);
     
     const handlePostSeekerProfile = async () => {
-        const effectiveCommunityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
+        const effectiveCommunityId =
+            (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+            (userProfile as any)?.impersonating?.communityId ||
+            userProfile?.primaryHomeCommunityId ||
+            userProfile?.homeCommunityId ||
+            userProfile?.communityId ||
+            (isDemo ? '9ayHMyZf4SRw2gof1AM9' : 'N3SarfGXPLxBI7XcsinX');
         const effectiveUserId = user?.uid || (isDemo ? 'demo-personal' : null);
 
         if (!effectiveUserId || !effectiveCommunityId) {
-            toast({ title: "Error", description: "You must be logged in to create a profile.", variant: "destructive" });
+            toast({ title: "Sign In Required", description: "You must be logged in to create a job seeker profile.", variant: "destructive" });
             return;
         }
-        if (!seekerName || !seekerSummary) {
-            toast({ title: "Missing Information", description: "Name and summary are required.", variant: "destructive" });
+        if (!seekerName.trim() || !seekerSummary.trim()) {
+            toast({ title: "Missing Information", description: "Full Name and Short Profile Summary are required.", variant: "destructive" });
             return;
         }
 
         setIsSubmittingSeeker(true);
-
-        const result = await postJobSeekerProfileAction({
-            name: seekerName,
-            summary: seekerSummary,
-            profile: seekerProfile,
-            availableFrom: seekerAvailableFrom,
-            linkedin: seekerLinkedIn,
-            portfolio: seekerPortfolio,
-            email: seekerEmail,
-            phone: seekerPhone,
-            communityId: effectiveCommunityId,
-            ownerId: effectiveUserId,
-        });
-        
-        if (result.success) {
-            if (isDemo && typeof window !== 'undefined') {
-                const localKey = `demo_job_seekers_${effectiveCommunityId}`;
-                const existing = JSON.parse(sessionStorage.getItem(localKey) || '[]');
-                const newSeeker = {
-                    id: `demo-seeker-${Date.now()}`,
-                    name: seekerName,
-                    summary: seekerSummary,
-                    profile: seekerProfile,
-                    availableFrom: seekerAvailableFrom?.toISOString(),
-                    linkedin: seekerLinkedIn,
-                    portfolio: seekerPortfolio,
-                    email: seekerEmail,
-                    phone: seekerPhone,
-                    communityId: effectiveCommunityId,
-                    ownerId: effectiveUserId,
-                    createdAt: new Date().toISOString(),
-                    expiresAt: new Date(Date.now() + 28 * 86400000).toISOString(),
-                };
-                sessionStorage.setItem(localKey, JSON.stringify([newSeeker, ...existing]));
-                window.dispatchEvent(new CustomEvent('demo_jobs_updated'));
+        try {
+            const result = await postJobSeekerProfileAction({
+                name: seekerName.trim(),
+                summary: seekerSummary.trim(),
+                profile: seekerProfile,
+                availableFrom: seekerAvailableFrom ? seekerAvailableFrom.toISOString() : null,
+                linkedin: seekerLinkedIn.trim(),
+                portfolio: seekerPortfolio.trim(),
+                email: seekerEmail.trim(),
+                phone: seekerPhone.trim(),
+                communityId: effectiveCommunityId,
+                ownerId: effectiveUserId,
+            });
+            
+            if (result.success) {
+                if (isDemo && typeof window !== 'undefined') {
+                    const localKey = `demo_job_seekers_${effectiveCommunityId}`;
+                    const existing = JSON.parse(sessionStorage.getItem(localKey) || '[]');
+                    const newSeeker = {
+                        id: `demo-seeker-${Date.now()}`,
+                        name: seekerName.trim(),
+                        summary: seekerSummary.trim(),
+                        profile: seekerProfile,
+                        availableFrom: seekerAvailableFrom?.toISOString(),
+                        linkedin: seekerLinkedIn.trim(),
+                        portfolio: seekerPortfolio.trim(),
+                        email: seekerEmail.trim(),
+                        phone: seekerPhone.trim(),
+                        communityId: effectiveCommunityId,
+                        ownerId: effectiveUserId,
+                        createdAt: new Date().toISOString(),
+                        expiresAt: new Date(Date.now() + 28 * 86400000).toISOString(),
+                    };
+                    sessionStorage.setItem(localKey, JSON.stringify([newSeeker, ...existing]));
+                    window.dispatchEvent(new CustomEvent('demo_jobs_updated'));
+                }
+                toast({ title: "Success", description: "Your job seeker profile has been posted." });
+                router.push(`${demoPrefix}/jobs?tab=seekers`);
+            } else {
+                toast({ title: "Error", description: result.error || "Could not post your profile.", variant: "destructive" });
             }
-            toast({ title: "Success", description: "Your job seeker profile has been posted." });
-            router.push(`${demoPrefix}/jobs`);
-        } else {
-            toast({ title: "Error", description: result.error || "Could not post your profile.", variant: "destructive" });
+        } catch (err: any) {
+            toast({ title: "Error", description: err?.message || "Could not post your profile.", variant: "destructive" });
+        } finally {
+            setIsSubmittingSeeker(false);
         }
-
-        setIsSubmittingSeeker(false);
     };
 
     return (

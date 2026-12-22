@@ -131,11 +131,18 @@ export function CreateEventForm({ event, onSaveSuccess }: { event?: any, onSaveS
   const repeat = form.watch('repeat');
 
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
-  const effectiveCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
+  const effectiveCommunityId = isDemo
+    ? '9ayHMyZf4SRw2gof1AM9'
+    : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+       (userProfile as any)?.impersonating?.communityId ||
+       userProfile?.primaryHomeCommunityId ||
+       userProfile?.homeCommunityId ||
+       userProfile?.communityId ||
+       'N3SarfGXPLxBI7XcsinX');
   const communityRoleData = effectiveCommunityId ? userProfile?.communityRoles?.[effectiveCommunityId] : null;
 
   const activeRole = communityRoleData?.role || userProfile?.role || (isDemo ? 'leader' : undefined);
-  const isLeader = isDemo || ['president', 'leader', 'administrator'].includes(activeRole || '');
+  const isLeader = isDemo || ['president', 'leader', 'administrator', 'admin', 'owner', 'superadmin'].includes(String(activeRole || '').toLowerCase());
 
   const ownedBusinessesQuery = useMemoFirebase(() => (user ? query(collection(db, "businesses"), where("ownerId", "==", user.uid)) : null), [user, db]);
   const teamBusinessesQuery = useMemoFirebase(() => (user ? query(collection(db, "businesses"), where("teamMemberIds", "array-contains", user.uid)) : null), [user, db]);

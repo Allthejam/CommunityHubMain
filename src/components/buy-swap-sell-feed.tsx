@@ -8,13 +8,15 @@ import { ShoppingCart, Loader2 } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
 import { useCommunityNetwork, useMultiCommunitySubcollection } from '@/hooks/use-community-network';
 import { NetworkOriginBadge } from './community-network-banner';
+import { getMarketplaceListingsForCommunitiesAction } from '@/lib/actions/marketplaceActions';
 
 type MarketplaceItem = {
     id: string;
     title: string;
     price?: number;
     listingType: 'For Sale' | 'To Swap' | 'Free' | 'Looking For';
-    expiresAt: Timestamp;
+    expiresAt: Timestamp | string | null;
+    createdAt?: any;
     status?: string;
     communityId?: string;
 }
@@ -27,18 +29,61 @@ export function BuySwapSellFeed({ communityId }: { communityId: string | null })
     undefined,
     Boolean(communityId)
   );
+  const [serverItems, setServerItems] = React.useState<MarketplaceItem[]>([]);
+  const [serverLoaded, setServerLoaded] = React.useState(false);
+
+  const idsKey = React.useMemo(
+    () => [...effectiveCommunityIds].filter(Boolean).sort().join(','),
+    [effectiveCommunityIds]
+  );
+
+  React.useEffect(() => {
+    const cleanIds = idsKey ? idsKey.split(',').filter(Boolean) : [];
+    if (cleanIds.length === 0) {
+      setServerItems([]);
+      setServerLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    setServerLoaded(false);
+    getMarketplaceListingsForCommunitiesAction(cleanIds)
+      .then((res) => {
+        if (!cancelled && res.success && Array.isArray(res.data)) {
+          setServerItems(res.data as MarketplaceItem[]);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setServerLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [idsKey]);
 
   const activeItems = React.useMemo(() => {
-    if (!items) return [];
+    const byKey = new Map<string, MarketplaceItem>();
+    for (const item of serverItems || []) {
+      const k = `${item.communityId || communityId}_${item.id}`;
+      byKey.set(k, item);
+    }
+    for (const item of items || []) {
+      const k = `${item.communityId || communityId}_${item.id}`;
+      byKey.set(k, item);
+    }
     const now = new Date();
-    return items.filter(item => {
+    return Array.from(byKey.values()).filter((item) => {
       if (item.status && item.status !== 'active') return false;
-      const exp = (item.expiresAt as any)?.toDate ? item.expiresAt.toDate() : (item.expiresAt ? new Date(item.expiresAt as any) : null);
-      return exp ? exp > now : true;
+      const exp = (item.expiresAt as any)?.toDate
+        ? (item.expiresAt as any).toDate()
+        : item.expiresAt
+          ? new Date(item.expiresAt as any)
+          : null;
+      return exp && !isNaN(exp.getTime()) ? exp > now : true;
     });
-  }, [items]);
+  }, [items, serverItems, communityId]);
 
-  if (itemsLoading) {
+  if (itemsLoading && !serverLoaded && activeItems.length === 0) {
     return (
         <Card>
             <CardHeader>

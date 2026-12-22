@@ -73,7 +73,14 @@ import {
   ScrollArea } from "@/components/ui/scroll-area";
 import { LegalDocumentDisplay } from "@/components/legal-document-display";
 import { addDays, isAfter } from "date-fns";
-import { deleteJobVacancyAction, deleteJobSeekerProfileAction, getJobsAction, getJobSeekersAction } from "@/lib/actions/jobActions";
+import {
+  deleteJobVacancyAction,
+  deleteJobSeekerProfileAction,
+  getJobsAction,
+  getJobSeekersAction,
+  getJobsForCommunitiesAction,
+  getJobSeekersForCommunitiesAction,
+} from "@/lib/actions/jobActions";
 import { useToast } from "@/hooks/use-toast";
 import { useCommunityNetwork } from "@/hooks/use-community-network";
 import { CommunityNetworkScopeBar, NetworkOriginBadge } from "@/components/community-network-banner";
@@ -125,6 +132,21 @@ export default function JobsPage() {
   const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
 
   const [isDeleting, setIsDeleting] = React.useState<string | null>(null);
+  const [activeTab, setActiveTab] = React.useState<string>('vacancies');
+  const [serverJobs, setServerJobs] = React.useState<Job[]>([]);
+  const [serverSeekers, setServerSeekers] = React.useState<Seeker[]>([]);
+  const [isServerLoading, setIsServerLoading] = React.useState(false);
+  const [deletedJobIds, setDeletedJobIds] = React.useState<Set<string>>(() => new Set());
+  const [deletedSeekerIds, setDeletedSeekerIds] = React.useState<Set<string>>(() => new Set());
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'seekers') {
+        setActiveTab('seekers');
+      }
+    }
+  }, []);
 
   // Data queries (supports both single community and collective network view)
   const jobsQuery = useMemoFirebase(() => {
@@ -145,6 +167,47 @@ export default function JobsPage() {
 
   const { data: rawJobs, isLoading: jobsLoading } = useCollection<Job>(jobsQuery);
   const { data: rawSeekers, isLoading: seekersLoading } = useCollection<Seeker>(seekersQuery);
+
+  const effectiveIdsKey = React.useMemo(
+    () => [...effectiveCommunityIds].filter(Boolean).sort().join(','),
+    [effectiveCommunityIds]
+  );
+
+  React.useEffect(() => {
+    if (isDemo) return;
+    const cleanIds = effectiveIdsKey ? effectiveIdsKey.split(',').filter(Boolean) : [];
+    if (cleanIds.length === 0) {
+      setServerJobs([]);
+      setServerSeekers([]);
+      return;
+    }
+
+    let cancelled = false;
+    setIsServerLoading(true);
+    Promise.all([
+      getJobsForCommunitiesAction(cleanIds),
+      getJobSeekersForCommunitiesAction(cleanIds),
+    ])
+      .then(([jobsRes, seekersRes]) => {
+        if (cancelled) return;
+        if (jobsRes.success && Array.isArray(jobsRes.data)) {
+          setServerJobs(jobsRes.data as Job[]);
+        }
+        if (seekersRes.success && Array.isArray(seekersRes.data)) {
+          setServerSeekers(seekersRes.data as Seeker[]);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not fetch server jobs/seekers:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setIsServerLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, effectiveIdsKey]);
 
   const [demoJobs, setDemoJobs] = React.useState<Job[]>([]);
   const [demoSeekers, setDemoSeekers] = React.useState<Seeker[]>([]);
@@ -198,8 +261,30 @@ export default function JobsPage() {
     return isAfter(expiryDate, now);
   }, []);
 
-  const activeRawJobs = isDemo ? demoJobs : rawJobs;
-  const activeRawSeekers = isDemo ? demoSeekers : rawSeekers;
+  const mergedLiveJobs = React.useMemo(() => {
+    const byId = new Map<string, Job>();
+    for (const j of serverJobs || []) {
+      if (!deletedJobIds.has(j.id)) byId.set(j.id, j);
+    }
+    for (const j of rawJobs || []) {
+      if (!deletedJobIds.has(j.id)) byId.set(j.id, j);
+    }
+    return Array.from(byId.values());
+  }, [serverJobs, rawJobs, deletedJobIds]);
+
+  const mergedLiveSeekers = React.useMemo(() => {
+    const byId = new Map<string, Seeker>();
+    for (const s of serverSeekers || []) {
+      if (!deletedSeekerIds.has(s.id)) byId.set(s.id, s);
+    }
+    for (const s of rawSeekers || []) {
+      if (!deletedSeekerIds.has(s.id)) byId.set(s.id, s);
+    }
+    return Array.from(byId.values());
+  }, [serverSeekers, rawSeekers, deletedSeekerIds]);
+
+  const activeRawJobs = isDemo ? demoJobs : mergedLiveJobs;
+  const activeRawSeekers = isDemo ? demoSeekers : mergedLiveSeekers;
 
   const jobs = React.useMemo(() => activeRawJobs?.filter(filterExpired) || [], [activeRawJobs, filterExpired]);
   const seekers = React.useMemo(() => activeRawSeekers?.filter(filterExpired) || [], [activeRawSeekers, filterExpired]);
@@ -215,6 +300,8 @@ export default function JobsPage() {
     }
     const result = await deleteJobVacancyAction(id, communityId || undefined);
     if (result.success) {
+        setDeletedJobIds((prev) => new Set(prev).add(id));
+        setServerJobs((prev) => prev.filter((j) => j.id !== id));
         toast({ title: "Vacancy Removed" });
     } else {
         toast({ title: "Error", description: result.error, variant: "destructive" });
@@ -233,6 +320,8 @@ export default function JobsPage() {
     }
     const result = await deleteJobSeekerProfileAction(id, communityId || undefined);
     if (result.success) {
+        setDeletedSeekerIds((prev) => new Set(prev).add(id));
+        setServerSeekers((prev) => prev.filter((s) => s.id !== id));
         toast({ title: "Profile Removed" });
     } else {
         toast({ title: "Error", description: result.error, variant: "destructive" });
@@ -240,7 +329,7 @@ export default function JobsPage() {
     setIsDeleting(null);
   };
 
-  const loading = (isUserLoading || profileLoading || jobsLoading || seekersLoading || isDemoLoading) && !jobs.length && !seekers.length;
+  const loading = (isUserLoading || profileLoading || jobsLoading || seekersLoading || isServerLoading || isDemoLoading) && !jobs.length && !seekers.length;
 
   if (loading) {
     return (
@@ -335,7 +424,7 @@ export default function JobsPage() {
         </AlertDescription>
       </Alert>
 
-      <Tabs defaultValue="vacancies" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="vacancies">
             <Building2 className="mr-2 h-4 w-4" />

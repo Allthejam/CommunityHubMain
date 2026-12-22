@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useFirestore } from '@/firebase/provider'; // Import useFirestore to get the default instance
+import { useFirestore, useUser } from '@/firebase/provider'; // Import useFirestore and useUser to sync auth state
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -65,6 +65,7 @@ export function useCollection<T = any>(
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   const defaultDb = useFirestore();
+  const { user, isUserLoading } = useUser();
   const firestoreInstance = db || defaultDb;
 
   useEffect(() => {
@@ -72,6 +73,13 @@ export function useCollection<T = any>(
       setData(null);
       setIsLoading(false);
       setError(null);
+      return;
+    }
+
+    // Wait for Firebase Auth to finish restoring any active login session before attaching listener
+    // so `allow read: if isSignedIn()` collections never fail permanently with permission-denied on mount.
+    if (isUserLoading) {
+      setIsLoading(true);
       return;
     }
 
@@ -119,7 +127,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery, firestoreInstance]); // Re-run if the target query/reference or db instance changes.
+  }, [memoizedTargetRefOrQuery, firestoreInstance, isUserLoading, user?.uid]); // Re-run when query, db, or auth state updates.
   
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');

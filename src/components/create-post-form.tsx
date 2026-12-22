@@ -160,7 +160,32 @@ export default function CreatePostForm({ communityId }: { communityId?: string }
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      setImage(event.target?.result as string);
+      const dataUrl = event.target?.result as string;
+      const img = new window.Image();
+      img.onerror = () => setImage(dataUrl);
+      img.onload = () => {
+        try {
+          const maxDim = 1400;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          setImage(ctx ? (ctx.drawImage(img, 0, 0, width, height), canvas.toDataURL('image/jpeg', 0.82)) : dataUrl);
+        } catch {
+          setImage(dataUrl);
+        }
+      };
+      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -205,7 +230,7 @@ export default function CreatePostForm({ communityId }: { communityId?: string }
          {image && (
             <div className="mt-4 flex justify-center md:justify-start md:pl-16">
                 <div className="relative w-32 h-32">
-                    <Image src={image} alt="Preview" fill className="rounded-md object-cover" />
+                    <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} className="rounded-md object-cover" />
                      <Button
                         type="button"
                         variant="destructive"

@@ -87,10 +87,10 @@ export default function EditVacancyPage() {
   ));
   const demoPrefix = isDemo ? '/demo' : '';
 
-  const communityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
-
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile } = useDoc(userProfileRef);
+
+  const communityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
 
   const jobRef = useMemoFirebase(() => (isDemo || !jobId || !db ? null : doc(db, 'jobs', jobId)), [jobId, db, isDemo]);
   const { data: firestoreJob, isLoading: jobLoading } = useDoc<any>(jobRef);

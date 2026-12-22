@@ -1,6 +1,6 @@
 'use server';
 
-import { initializeAdminApp } from "@/firebase/admin-app";
+import { initializeAdminApp, findCommunityLeaderIds } from "@/firebase/admin-app";
 import { Timestamp } from "firebase-admin/firestore";
 
 type ActionResponse = {
@@ -61,10 +61,8 @@ export async function applyForCharityListingAction(data: CharityApplicationData)
     }
     try {
         const { firestore } = initializeAdminApp(isDemo ? 'comfeed' : undefined);
-        const batch = firestore.batch();
-        
         const charityRef = firestore.collection('charities').doc();
-        batch.set(charityRef, {
+        await charityRef.set({
             title: data.title,
             category: 'Community Support',
             description: data.description,
@@ -74,42 +72,28 @@ export async function applyForCharityListingAction(data: CharityApplicationData)
             submittedBy: effectiveUserId,
             contactPerson: data.contactPerson,
             contactNumber: data.contactNumber,
-            status: isDemo ? 'Active' : 'Pending', // In demo mode make it active immediately so user sees their work
+            status: isDemo ? 'Active' : 'Pending',
             createdAt: Timestamp.now(),
         });
 
-        // Find the community leader to notify
-        const usersRef = firestore.collection('users');
-        const roleQuery = usersRef
-            .where(`communityRoles.${data.communityId}.role`, 'in', ['leader', 'president'])
-            .limit(1);
-        let leaderSnapshot = await roleQuery.get();
-
-        if (leaderSnapshot.empty) {
-            const primaryLeaderQuery = usersRef
-                .where('homeCommunityId', '==', data.communityId)
-                .where('role', 'in', ['leader', 'president'])
-                .limit(1);
-            leaderSnapshot = await primaryLeaderQuery.get();
+        try {
+            const leaderIds = await findCommunityLeaderIds(firestore, data.communityId, 1);
+            if (leaderIds.length > 0) {
+                await firestore.collection('notifications').add({
+                    recipientId: leaderIds[0],
+                    type: 'Charity Application',
+                    subject: `New Charity Application: ${data.title}`,
+                    from: data.contactPerson,
+                    date: Timestamp.now(),
+                    status: 'new',
+                    relatedId: charityRef.id,
+                    communityId: data.communityId,
+                    targetApp: 'main'
+                });
+            }
+        } catch (notifErr) {
+            console.warn("Non-fatal warning sending charity notification:", notifErr);
         }
-
-        if (!leaderSnapshot.empty) {
-            const leaderId = leaderSnapshot.docs[0].id;
-            const notificationRef = firestore.collection('notifications').doc();
-            batch.set(notificationRef, {
-                recipientId: leaderId,
-                type: 'Charity Application',
-                subject: `New Charity Application: ${data.title}`,
-                from: data.contactPerson,
-                date: Timestamp.now(),
-                status: 'new',
-                relatedId: charityRef.id,
-                communityId: data.communityId,
-                targetApp: 'main'
-            });
-        }
-        
-        await batch.commit();
 
         return { success: true };
     } catch (error: any) {

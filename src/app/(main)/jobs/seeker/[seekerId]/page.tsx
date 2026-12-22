@@ -55,22 +55,25 @@ export default function SeekerProfilePage() {
 
     useEffect(() => {
         if (seekerId) {
-            const cid = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') || '9ayHMyZf4SRw2gof1AM9' : '9ayHMyZf4SRw2gof1AM9';
-            const localKey = `demo_job_seekers_${cid}`;
-            const localSeekers = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem(localKey) || '[]') : [];
-            const found = localSeekers.find((s: any) => s.id === seekerId);
-            if (found) {
-                setDemoSeeker(found);
-            } else {
-                setIsDemoLoading(true);
-                getJobSeekerAction(seekerId as string, cid).then(res => {
-                    if (res.success && res.data) {
-                        setDemoSeeker(res.data);
-                    }
-                }).finally(() => setIsDemoLoading(false));
+            const visited = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+            const cid = isDemo ? (visited || '9ayHMyZf4SRw2gof1AM9') : (visited || undefined);
+            if (isDemo && cid) {
+                const localKey = `demo_job_seekers_${cid}`;
+                const localSeekers = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem(localKey) || '[]') : [];
+                const found = localSeekers.find((s: any) => s.id === seekerId);
+                if (found) {
+                    setDemoSeeker(found);
+                    return;
+                }
             }
+            setIsDemoLoading(true);
+            getJobSeekerAction(seekerId as string, cid).then(res => {
+                if (res.success && res.data) {
+                    setDemoSeeker(res.data);
+                }
+            }).finally(() => setIsDemoLoading(false));
         }
-    }, [seekerId]);
+    }, [seekerId, isDemo]);
 
     const seeker = isDemo ? (demoSeeker || firestoreSeeker) : (firestoreSeeker || demoSeeker);
     const loading = isDemo ? (isDemoLoading && !seeker) : (firestoreLoading && !seeker);

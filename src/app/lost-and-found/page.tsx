@@ -15,7 +15,7 @@ import { Loader2 } from 'lucide-react';
 import { type Item as LeaderItem } from '../leader/lost-and-found/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-import { getLostAndFoundAction } from '@/lib/actions/lostAndFoundActions';
+import { getLostAndFoundAction, getLostAndFoundForCommunitiesAction } from '@/lib/actions/lostAndFoundActions';
 import { useCommunityNetwork } from '@/hooks/use-community-network';
 import { CommunityNetworkScopeBar } from '@/components/community-network-banner';
 
@@ -78,8 +78,13 @@ export function LostAndFoundContent() {
   
   const [demoItems, setDemoItems] = React.useState<Item[]>([]);
   const [demoLoading, setDemoLoading] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState<'lost' | 'found'>('lost');
+  const [refreshNonce, setRefreshNonce] = React.useState(0);
+  const [serverFetchedItems, setServerFetchedItems] = React.useState<Item[]>([]);
+  const [serverLoading, setServerLoading] = React.useState(false);
 
-  const activeItemsQuery = useMemoFirebase(() => {
+  // Single-field communityId query so Firestore never requires a composite index
+  const communityItemsQuery = useMemoFirebase(() => {
     if (!communityId || !db || isDemo || effectiveCommunityIds.length === 0) return null;
     if (isCollectiveView && effectiveCommunityIds.length > 1) {
       return query(
@@ -89,28 +94,44 @@ export function LostAndFoundContent() {
     }
     return query(
       collection(db, 'lostAndFound'),
-      where('status', '==', 'active'),
       where('communityId', '==', communityId)
     );
   }, [communityId, db, isDemo, isCollectiveView, effectiveCommunityIds]);
 
-  const userPendingItemsQuery = useMemoFirebase(() =>
-    user?.uid && communityId && db && !isDemo
-      ? query(
-          collection(db, 'lostAndFound'),
-          where('status', '==', 'pending_approval'),
-          where('ownerId', '==', user.uid),
-          where('communityId', '==', communityId)
-        )
-      : null
-  , [user?.uid, communityId, db, isDemo]);
+  const { data: rawCommunityItems, isLoading: activeLoading } = useCollection<Item>(communityItemsQuery);
 
-  const { data: rawActiveItems, isLoading: activeLoading } = useCollection<Item>(activeItemsQuery);
-  const activeItems = React.useMemo(
-    () => (rawActiveItems || []).filter((i) => !i.status || i.status === 'active'),
-    [rawActiveItems]
+  const effectiveIdsKey = React.useMemo(
+    () => [...effectiveCommunityIds].filter(Boolean).sort().join(','),
+    [effectiveCommunityIds]
   );
-  const { data: pendingItems, isLoading: pendingLoading } = useCollection<Item>(userPendingItemsQuery);
+
+  React.useEffect(() => {
+    if (isDemo) return;
+    const cleanIds = effectiveIdsKey ? effectiveIdsKey.split(',').filter(Boolean) : [];
+    if (cleanIds.length === 0) {
+      setServerFetchedItems([]);
+      return;
+    }
+
+    let cancelled = false;
+    setServerLoading(true);
+    getLostAndFoundForCommunitiesAction(cleanIds)
+      .then((res) => {
+        if (!cancelled && res.success && Array.isArray(res.data)) {
+          setServerFetchedItems(res.data as Item[]);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load server lost & found items:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setServerLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, effectiveIdsKey, refreshNonce]);
 
   const loadDemoItems = React.useCallback(async () => {
     if (!isDemo || !communityId) return;
@@ -169,26 +190,46 @@ export function LostAndFoundContent() {
     };
   }, [isDemo, loadDemoItems]);
 
-  const loading = isDemo ? demoLoading : (isUserLoading || profileLoading || activeLoading || pendingLoading);
-
   const allItems = React.useMemo(() => {
     if (isDemo) return demoItems;
-    const combined = [...(activeItems || []), ...(pendingItems || [])];
+
+    const byId = new Map<string, Item>();
+    for (const item of serverFetchedItems || []) {
+      byId.set(item.id, item);
+    }
+    for (const item of rawCommunityItems || []) {
+      byId.set(item.id, item);
+    }
+
     const twentyEightDaysAgo = new Date();
     twentyEightDaysAgo.setDate(twentyEightDaysAgo.getDate() - 28);
-    
-    return combined.filter(item => {
-        try {
-            const rawDate = item.date || (item as any).createdAt;
-            if (!rawDate) return false;
-            const itemDate = rawDate?.toDate ? rawDate.toDate() : new Date(rawDate);
-            if (isNaN(itemDate.getTime())) return false;
-            return itemDate >= twentyEightDaysAgo;
-        } catch (e) {
-            return false;
-        }
+
+    return Array.from(byId.values()).filter((item) => {
+      const st = String(item.status || 'active');
+      const isVisible =
+        st === 'active' ||
+        ((st === 'pending_approval' || st === 'new') && user?.uid && (item as any).ownerId === user.uid);
+      if (!isVisible) return false;
+
+      try {
+        const rawDate = item.date || (item as any).createdAt;
+        if (!rawDate) return true;
+        const itemDate = rawDate?.toDate
+          ? rawDate.toDate()
+          : typeof rawDate?._seconds === 'number'
+            ? new Date(rawDate._seconds * 1000)
+            : new Date(rawDate);
+        if (isNaN(itemDate.getTime())) return true;
+        return itemDate >= twentyEightDaysAgo;
+      } catch {
+        return true;
+      }
     });
-  }, [isDemo, demoItems, activeItems, pendingItems]);
+  }, [isDemo, demoItems, serverFetchedItems, rawCommunityItems, user?.uid]);
+
+  const loading = isDemo
+    ? demoLoading
+    : (isUserLoading || profileLoading || activeLoading || serverLoading) && allItems.length === 0;
 
   const lostPosts = allItems?.filter(item => item.type === 'lost').map(item => itemToPost(item, isCollectiveView ? getCommunityName(item.communityId) : null)) || [];
   const foundPosts = allItems?.filter(item => item.type === 'found').map(item => itemToPost(item, isCollectiveView ? getCommunityName(item.communityId) : null)) || [];
@@ -241,7 +282,21 @@ export function LostAndFoundContent() {
               </div>
             </div>
 
-            <ReportItemForm />
+            <ReportItemForm
+              activeCommunityId={communityId}
+              onReported={(createdItem, reportedType) => {
+                if (reportedType) {
+                  setActiveTab(reportedType);
+                }
+                if (createdItem && !isDemo) {
+                  setServerFetchedItems((prev) => [
+                    createdItem as Item,
+                    ...prev.filter((i) => i.id !== createdItem.id),
+                  ]);
+                }
+                setRefreshNonce((n) => n + 1);
+              }}
+            />
           </div>
         </div>
       </div>
@@ -256,7 +311,7 @@ export function LostAndFoundContent() {
         </AlertDescription>
       </Alert>
 
-      <Tabs defaultValue="lost" className="w-full">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'lost' | 'found')} className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger
             value="lost"

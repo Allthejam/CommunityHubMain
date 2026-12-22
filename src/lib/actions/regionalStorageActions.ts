@@ -1,6 +1,6 @@
 'use server';
 
-import { initializeAdminApp } from "@/firebase/admin-app";
+import { initializeAdminApp, DEFAULT_STORAGE_BUCKET } from "@/firebase/admin-app";
 import { getStorage } from 'firebase-admin/storage';
 
 type ActionResponse = {
@@ -19,7 +19,7 @@ export async function deleteStorageFileAction(params: {
 
   try {
     const { adminApp } = initializeAdminApp();
-    const bucket = getStorage(adminApp).bucket(process.env.GCLOUD_STORAGE_BUCKET);
+    const bucket = getStorage(adminApp).bucket(DEFAULT_STORAGE_BUCKET);
     const file = bucket.file(storagePath);
     await file.delete();
     return { success: true };

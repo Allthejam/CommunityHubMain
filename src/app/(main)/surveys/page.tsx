@@ -76,6 +76,7 @@ function SurveysPageInner() {
 
   const activeCommunityId =
     searchParams?.get('community') ||
+    (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
     userProfile?.primaryHomeCommunityId ||
     userProfile?.homeCommunityId ||
     userProfile?.communityId ||

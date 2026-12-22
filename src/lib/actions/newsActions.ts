@@ -3,6 +3,7 @@
 
 import { initializeAdminApp } from "@/firebase/admin-app";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { uploadImageAction } from "./storageActions";
 
 type ActionResponse = {
   success: boolean;
@@ -81,11 +82,30 @@ export async function runCreateNewsStory(params: {
 }): Promise<ActionResponse> {
     console.log('Creating or updating news story with params:', params);
      try {
-        const { firestore } = initializeAdminApp((typeof communityId !== 'undefined' && communityId === '9ayHMyZf4SRw2gof1AM9') || (typeof primaryCommunityId !== 'undefined' && primaryCommunityId === '9ayHMyZf4SRw2gof1AM9') ? 'comfeed' : undefined);
+        const isDemo = params.communityId === '9ayHMyZf4SRw2gof1AM9' || params.communityId === 'c_showhome';
+        const { firestore } = initializeAdminApp(isDemo ? 'comfeed' : undefined);
         const { storyId, ...storyData } = params;
+
+        let finalImage = storyData.image;
+        if (finalImage && finalImage.startsWith('data:')) {
+            try {
+                const up = await uploadImageAction({
+                    base64Data: finalImage,
+                    path: `news/${params.communityId}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`,
+                });
+                if (up.success && up.url) {
+                    finalImage = up.url;
+                } else if (finalImage.length > 750_000) {
+                    finalImage = null;
+                }
+            } catch {
+                if (finalImage && finalImage.length > 750_000) finalImage = null;
+            }
+        }
         
         let dataToSave: any = {
             ...storyData,
+            image: finalImage,
         };
 
         if (storyId) {

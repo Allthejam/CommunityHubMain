@@ -2,7 +2,7 @@
 
 'use server';
 
-import { initializeAdminApp } from "@/firebase/admin-app";
+import { initializeAdminApp, findCommunityLeaderIds } from "@/firebase/admin-app";
 import { Timestamp } from "firebase-admin/firestore";
 import { uploadImageAction } from "@/lib/actions/storageActions";
 
@@ -52,7 +52,7 @@ export async function createEventAction(data: EventData): Promise<ActionResponse
             const userDoc = await firestore.collection('users').doc(data.ownerId).get();
             if (userDoc.exists) {
                 const userData = userDoc.data();
-                communityId = userData?.communityId;
+                communityId = userData?.primaryHomeCommunityId || userData?.homeCommunityId || userData?.communityId;
             }
             if (!businessName) businessName = "Community";
         }
@@ -107,36 +107,26 @@ export async function createEventAction(data: EventData): Promise<ActionResponse
 
         const newEventRef = await firestore.collection('events').add(eventToCreate);
         
-        // Notify leader if pending approval
+        // Notify leader if pending approval (non-blocking, index-free)
         if (initialStatus === 'Pending Approval') {
-            const usersRef = firestore.collection('users');
-            const roleQuery = usersRef
-                .where(`communityRoles.${communityId}.role`, 'in', ['leader', 'president'])
-                .limit(1);
-            let leaderSnapshot = await roleQuery.get();
-
-            if (leaderSnapshot.empty) {
-                const primaryLeaderQuery = usersRef
-                    .where('homeCommunityId', '==', communityId)
-                    .where('role', 'in', ['leader', 'president'])
-                    .limit(1);
-                leaderSnapshot = await primaryLeaderQuery.get();
-            }
-
-            if (!leaderSnapshot.empty) {
-                const leaderId = leaderSnapshot.docs[0].id;
-                const notificationRef = firestore.collection('notifications').doc();
-                await notificationRef.set({
-                    recipientId: leaderId,
-                    communityId: communityId,
-                    type: 'Event Request',
-                    subject: `New event for approval: ${data.title}`,
-                    from: businessName,
-                    date: Timestamp.now(),
-                    status: 'new',
-                    relatedId: newEventRef.id,
-                    targetApp: 'main'
-                });
+            try {
+                const leaderIds = await findCommunityLeaderIds(firestore, communityId, 1);
+                if (leaderIds.length > 0) {
+                    const notificationRef = firestore.collection('notifications').doc();
+                    await notificationRef.set({
+                        recipientId: leaderIds[0],
+                        communityId: communityId,
+                        type: 'Event Request',
+                        subject: `New event for approval: ${data.title}`,
+                        from: businessName,
+                        date: Timestamp.now(),
+                        status: 'new',
+                        relatedId: newEventRef.id,
+                        targetApp: 'main'
+                    });
+                }
+            } catch (notifErr) {
+                console.warn("Non-fatal warning sending event approval notification:", notifErr);
             }
         }
 

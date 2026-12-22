@@ -85,6 +85,9 @@ export default function FeedPage() {
   );
 
   React.useEffect(() => {
+    if (isUserLoading) {
+      return;
+    }
     const scopeIds = scopeIdsKey ? scopeIdsKey.split(',').filter(Boolean) : [];
     if (scopeIds.length === 0 || !db) {
       setPostsLoading(false);
@@ -223,7 +226,7 @@ export default function FeedPage() {
     return () => {
       unsubs.forEach((u: () => void) => u());
     };
-  }, [scopeIdsKey, db, getCommunityName]);
+  }, [scopeIdsKey, db, getCommunityName, isUserLoading, user?.uid]);
 
   const allPosts = React.useMemo(() => {
     const merged = [...localDemoPosts, ...posts];

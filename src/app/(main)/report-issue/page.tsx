@@ -218,7 +218,13 @@ function ReportIssueContent() {
         setIsUploadingImage(true);
         let finalUrl = dataUrl;
         try {
-            const commId = reportType === 'community' ? (userProfile?.communityId || 'general') : 'platform';
+            const activeCommId =
+                (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+                userProfile?.primaryHomeCommunityId ||
+                userProfile?.homeCommunityId ||
+                userProfile?.communityId ||
+                'general';
+            const commId = reportType === 'community' ? activeCommId : 'platform';
             const cleanName = fileName ? fileName.replace(/[^a-zA-Z0-9._-]/g, '') : `photo_${Date.now()}.jpg`;
             const storagePath = `reports/${commId}/temp_${Date.now()}_${cleanName}`;
             const res = await uploadImageAction({ base64Data: dataUrl, path: storagePath });
@@ -320,10 +326,17 @@ function ReportIssueContent() {
 
         const transition = reportType === 'community' ? startCommunityTransition : startPlatformTransition;
         
+        const activeCommId =
+            (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+            userProfile.primaryHomeCommunityId ||
+            userProfile.homeCommunityId ||
+            userProfile.communityId ||
+            null;
+
         transition(async () => {
             const result = await createReportAction({
                 userId: user.uid,
-                communityId: reportType === 'community' ? userProfile.communityId : null,
+                communityId: reportType === 'community' ? activeCommId : null,
                 subject: reportData.subject,
                 description: reportData.description,
                 category: reportData.category,

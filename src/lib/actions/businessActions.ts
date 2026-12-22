@@ -1,6 +1,6 @@
 'use server';
 
-import { initializeAdminApp } from "@/firebase/admin-app";
+import { initializeAdminApp, findCommunityLeaderIds } from "@/firebase/admin-app";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { uploadImageAction } from "./storageActions";
 
@@ -165,34 +165,29 @@ export async function runCreateBusiness(businessData: any): Promise<ActionRespon
         }
 
         transaction.update(businessRef, updatePayload);
-
-        // Send a notification to the leader if needed
-        if (shouldNotifyLeader && data.primaryCommunityId) {
-            const usersRef = firestore.collection('users');
-            let leaderSnapshot = await usersRef.where(`communityRoles.${data.primaryCommunityId}.role`, 'in', ['leader', 'president']).limit(1).get();
-
-            if (leaderSnapshot.empty) {
-                leaderSnapshot = await usersRef.where('homeCommunityId', '==', data.primaryCommunityId).where('role', 'in', ['leader', 'president']).limit(1).get();
-            }
-
-            if (!leaderSnapshot.empty) {
-                const leaderId = leaderSnapshot.docs[0].id;
-                const notificationRef = firestore.collection('notifications').doc();
-                
-                transaction.set(notificationRef, {
-                    recipientId: leaderId,
-                    communityId: data.primaryCommunityId,
-                    type: 'Business Submission',
-                    subject: notificationSubject,
-                    from: data.ownerName || 'An enterprise user',
-                    date: Timestamp.now(),
-                    status: 'new',
-                    relatedId: businessId,
-                    targetApp: 'main'
-                });
-            }
-        }
       });
+
+      // Send a notification to the leader outside the transaction using index-free lookup
+      if (data.primaryCommunityId) {
+        try {
+          const leaderIds = await findCommunityLeaderIds(firestore, data.primaryCommunityId, 1);
+          if (leaderIds.length > 0) {
+            await firestore.collection('notifications').add({
+              recipientId: leaderIds[0],
+              communityId: data.primaryCommunityId,
+              type: 'Business Submission',
+              subject: `Business listing updated: ${data.businessName}`,
+              from: data.ownerName || 'Business Owner',
+              date: Timestamp.now(),
+              status: 'new',
+              relatedId: businessId,
+              targetApp: 'main'
+            });
+          }
+        } catch (notifErr) {
+          console.warn('Non-fatal warning sending business update notification:', notifErr);
+        }
+      }
     } else {
       // This is a new creation
       const initialStatus = 'Pending Approval';
@@ -216,35 +211,28 @@ export async function runCreateBusiness(businessData: any): Promise<ActionRespon
         submittedAt: Timestamp.now(),
       };
       
-      const batch = firestore.batch();
-      batch.set(newBusinessRef, createPayload);
+      await newBusinessRef.set(createPayload);
 
       if (initialStatus === 'Pending Approval' && data.primaryCommunityId) {
-          const usersRef = firestore.collection('users');
-          let leaderSnapshot = await usersRef.where(`communityRoles.${data.primaryCommunityId}.role`, 'in', ['leader', 'president']).limit(1).get();
-
-          if (leaderSnapshot.empty) {
-              leaderSnapshot = await usersRef.where('homeCommunityId', '==', data.primaryCommunityId).where('role', 'in', ['leader', 'president']).limit(1).get();
-          }
-
-          if (!leaderSnapshot.empty) {
-              const leaderId = leaderSnapshot.docs[0].id;
-              const notificationRef = firestore.collection('notifications').doc();
-              batch.set(notificationRef, {
-                  recipientId: leaderId,
-                  communityId: data.primaryCommunityId,
-                  type: 'Business Submission',
-                  subject: `New business for approval: ${data.businessName}`,
-                  from: data.ownerName || 'An enterprise user', 
-                  date: Timestamp.now(),
-                  status: 'new',
-                  relatedId: newBusinessRef.id,
-                  targetApp: 'main'
-              });
+          try {
+              const leaderIds = await findCommunityLeaderIds(firestore, data.primaryCommunityId, 1);
+              if (leaderIds.length > 0) {
+                  await firestore.collection('notifications').add({
+                      recipientId: leaderIds[0],
+                      communityId: data.primaryCommunityId,
+                      type: 'Business Submission',
+                      subject: `New business for approval: ${data.businessName}`,
+                      from: data.ownerName || 'An enterprise user',
+                      date: Timestamp.now(),
+                      status: 'new',
+                      relatedId: newBusinessRef.id,
+                      targetApp: 'main'
+                  });
+              }
+          } catch (notifErr) {
+              console.warn('Non-fatal warning sending new business notification:', notifErr);
           }
       }
-      
-      await batch.commit();
     }
 
     return { success: true };

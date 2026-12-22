@@ -28,6 +28,67 @@ type JobVacancyParams = {
     ownerId: string;
 };
 
+export async function getJobsForCommunitiesAction(
+    communityIds: string[]
+): Promise<{ success: boolean; data?: any[]; error?: string }> {
+    const cleanIds = Array.from(new Set((communityIds || []).filter(Boolean))).slice(0, 15);
+    if (cleanIds.length === 0) return { success: true, data: [] };
+    try {
+        const isDemo = cleanIds.includes('9ayHMyZf4SRw2gof1AM9') || cleanIds.includes('c_showhome');
+        const { firestore } = initializeAdminApp(isDemo ? 'comfeed' : undefined);
+        const lists = await Promise.all(
+            cleanIds.map(async (cid) => {
+                const snap = await firestore.collection('jobs').where('communityId', '==', cid).get();
+                return snap.docs.map((docSnap) => {
+                    const d = docSnap.data() || {};
+                    return {
+                        id: docSnap.id,
+                        ...d,
+                        communityId: d.communityId || cid,
+                        createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d.createdAt,
+                        expiresAt: d.expiresAt?.toDate ? d.expiresAt.toDate().toISOString() : d.expiresAt,
+                    };
+                });
+            })
+        );
+        return { success: true, data: lists.flat() };
+    } catch (error: any) {
+        console.error("Error fetching multi-community jobs:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function getJobSeekersForCommunitiesAction(
+    communityIds: string[]
+): Promise<{ success: boolean; data?: any[]; error?: string }> {
+    const cleanIds = Array.from(new Set((communityIds || []).filter(Boolean))).slice(0, 15);
+    if (cleanIds.length === 0) return { success: true, data: [] };
+    try {
+        const isDemo = cleanIds.includes('9ayHMyZf4SRw2gof1AM9') || cleanIds.includes('c_showhome');
+        const { firestore } = initializeAdminApp(isDemo ? 'comfeed' : undefined);
+        const lists = await Promise.all(
+            cleanIds.map(async (cid) => {
+                const snap = await firestore.collection('jobSeekers').where('communityId', '==', cid).get();
+                return snap.docs.map((docSnap) => {
+                    const d = docSnap.data() || {};
+                    return {
+                        id: docSnap.id,
+                        ...d,
+                        communityId: d.communityId || cid,
+                        createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d.createdAt,
+                        expiresAt: d.expiresAt?.toDate ? d.expiresAt.toDate().toISOString() : d.expiresAt,
+                        availableFrom: d.availableFrom?.toDate ? d.availableFrom.toDate().toISOString() : d.availableFrom,
+                    };
+                });
+            })
+        );
+        return { success: true, data: lists.flat() };
+    } catch (error: any) {
+        console.error("Error fetching multi-community job seekers:", error);
+        return { success: false, error: error.message };
+    }
+}
+
 export async function getJobsAction(communityId: string): Promise<{ success: boolean; data?: any[]; error?: string }> {
     if (!communityId) return { success: false, error: 'Community ID required' };
     try {
@@ -160,17 +221,22 @@ export async function postJobVacancyAction(params: JobVacancyParams): Promise<Ac
         const now = new Date();
         const expiresAt = addDays(now, 28);
         
-        let logoUrl = params.companyLogo;
+        let logoUrl = params.companyLogo || null;
         
-        if (logoUrl && logoUrl.startsWith('data:image')) {
+        if (logoUrl && logoUrl.startsWith('data:')) {
             try {
-                const path = `job_logos/${params.ownerId || 'demo'}/${Date.now()}`;
+                const path = `job_logos/${params.ownerId || 'demo'}/${Date.now()}.jpg`;
                 const uploadResult = await uploadImageAction({ base64Data: logoUrl, path });
                 if (uploadResult.success && uploadResult.url) {
                     logoUrl = uploadResult.url;
+                } else if (logoUrl.length > 750_000) {
+                    logoUrl = null;
                 }
             } catch (e) {
                 console.error("Logo upload fallback:", e);
+                if (logoUrl && logoUrl.length > 750_000) {
+                    logoUrl = null;
+                }
             }
         }
 
@@ -234,7 +300,7 @@ type JobSeekerParams = {
     name: string;
     summary: string;
     profile: string;
-    availableFrom?: Date;
+    availableFrom?: Date | string | null;
     linkedin: string;
     portfolio: string;
     email: string;
@@ -250,14 +316,18 @@ export async function postJobSeekerProfileAction(params: JobSeekerParams): Promi
         const now = new Date();
         const expiresAt = addDays(now, 28);
 
-        const payload: any = { 
-            ...params,
+        const { availableFrom, ...restParams } = params;
+        const payload: any = {
+            ...restParams,
             ownerId: params.ownerId || (isDemo ? 'demo-personal' : ''),
             createdAt: Timestamp.fromDate(now),
             expiresAt: Timestamp.fromDate(expiresAt),
         };
-        if (params.availableFrom) {
-            payload.availableFrom = Timestamp.fromDate(new Date(params.availableFrom));
+        if (availableFrom) {
+            const parsedAvail = new Date(availableFrom);
+            if (!isNaN(parsedAvail.getTime())) {
+                payload.availableFrom = Timestamp.fromDate(parsedAvail);
+            }
         }
         await firestore.collection('jobSeekers').add(payload);
         return { success: true };
@@ -271,9 +341,13 @@ export async function updateJobSeekerProfileAction(seekerId: string, params: Par
     try {
         const isDemo = params.communityId === '9ayHMyZf4SRw2gof1AM9' || params.communityId === 'c_showhome';
         const { firestore } = initializeAdminApp(isDemo ? 'comfeed' : undefined);
-        const payload: any = { ...params, updatedAt: Timestamp.now() };
-        if (params.availableFrom) {
-            payload.availableFrom = Timestamp.fromDate(new Date(params.availableFrom));
+        const { availableFrom, ...restParams } = params;
+        const payload: any = { ...restParams, updatedAt: Timestamp.now() };
+        if (availableFrom) {
+            const parsedAvail = new Date(availableFrom);
+            if (!isNaN(parsedAvail.getTime())) {
+                payload.availableFrom = Timestamp.fromDate(parsedAvail);
+            }
         }
         await firestore.collection('jobSeekers').doc(seekerId).update(payload);
         return { success: true };

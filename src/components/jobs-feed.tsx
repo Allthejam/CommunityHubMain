@@ -10,12 +10,14 @@ import React from 'react';
 import { addDays, isAfter } from 'date-fns';
 import { useCommunityNetwork } from '@/hooks/use-community-network';
 import { NetworkOriginBadge } from './community-network-banner';
+import { getJobsForCommunitiesAction, getJobSeekersForCommunitiesAction } from '@/lib/actions/jobActions';
 
 type Job = {
   id: string;
   title: string;
   company: string;
-  type: string;
+  type?: string;
+  jobType?: string;
   communityId?: string;
   createdAt?: any;
   expiresAt?: any;
@@ -34,6 +36,8 @@ type Seeker = {
 export function JobsFeed({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
   const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
+  const [serverJobs, setServerJobs] = React.useState<Job[]>([]);
+  const [serverSeekers, setServerSeekers] = React.useState<Seeker[]>([]);
 
   const jobsQuery = useMemoFirebase(() => {
       if (!db || !communityId || effectiveCommunityIds.length === 0) return null;
@@ -54,6 +58,34 @@ export function JobsFeed({ communityId }: { communityId: string | null }) {
   const { data: rawJobs, isLoading: jobsLoading } = useCollection<Job>(jobsQuery);
   const { data: rawSeekers, isLoading: seekersLoading } = useCollection<Seeker>(seekersQuery);
 
+  const idsKey = React.useMemo(
+    () => [...effectiveCommunityIds].filter(Boolean).sort().join(','),
+    [effectiveCommunityIds]
+  );
+
+  React.useEffect(() => {
+    const cleanIds = idsKey ? idsKey.split(',').filter(Boolean) : [];
+    if (cleanIds.length === 0) {
+      setServerJobs([]);
+      setServerSeekers([]);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      getJobsForCommunitiesAction(cleanIds),
+      getJobSeekersForCommunitiesAction(cleanIds),
+    ])
+      .then(([jRes, sRes]) => {
+        if (cancelled) return;
+        if (jRes.success && Array.isArray(jRes.data)) setServerJobs(jRes.data as Job[]);
+        if (sRes.success && Array.isArray(sRes.data)) setServerSeekers(sRes.data as Seeker[]);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [idsKey]);
+
   const filterExpired = React.useCallback((item: any) => {
     const now = new Date();
     const createdDate = item.createdAt?.toDate ? item.createdAt.toDate() : new Date(item.createdAt || now);
@@ -61,10 +93,21 @@ export function JobsFeed({ communityId }: { communityId: string | null }) {
     return isAfter(expiryDate, now);
   }, []);
 
-  const jobs = React.useMemo(() => rawJobs?.filter(filterExpired) || [], [rawJobs, filterExpired]);
-  const seekers = React.useMemo(() => rawSeekers?.filter(filterExpired) || [], [rawSeekers, filterExpired]);
+  const jobs = React.useMemo(() => {
+    const byId = new Map<string, Job>();
+    for (const j of serverJobs) byId.set(j.id, j);
+    for (const j of rawJobs || []) byId.set(j.id, j);
+    return Array.from(byId.values()).filter(filterExpired);
+  }, [rawJobs, serverJobs, filterExpired]);
 
-  const loading = jobsLoading || seekersLoading;
+  const seekers = React.useMemo(() => {
+    const byId = new Map<string, Seeker>();
+    for (const s of serverSeekers) byId.set(s.id, s);
+    for (const s of rawSeekers || []) byId.set(s.id, s);
+    return Array.from(byId.values()).filter(filterExpired);
+  }, [rawSeekers, serverSeekers, filterExpired]);
+
+  const loading = (jobsLoading || seekersLoading) && jobs.length === 0 && seekers.length === 0;
 
   return (
     <Card>
@@ -96,7 +139,7 @@ export function JobsFeed({ communityId }: { communityId: string | null }) {
                                   <p className="font-medium">{job.title}</p>
                                   <NetworkOriginBadge communityName={getCommunityName(job.communityId)} show={isCollectiveView} />
                                 </div>
-                                <p className="text-sm text-muted-foreground">{job.company} - {job.type}</p>
+                                <p className="text-sm text-muted-foreground">{job.company} - {job.jobType || job.type || 'Local Role'}</p>
                             </div>
                             <Button asChild variant="secondary" size="sm" className="shrink-0">
                                 <Link href={`/jobs/${job.id}`}>View</Link>

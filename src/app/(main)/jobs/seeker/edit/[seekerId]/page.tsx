@@ -63,22 +63,25 @@ export default function EditSeekerPage() {
     
     React.useEffect(() => {
         if (seekerId) {
-            const cid = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') || '9ayHMyZf4SRw2gof1AM9' : '9ayHMyZf4SRw2gof1AM9';
-            const localKey = `demo_job_seekers_${cid}`;
-            const localSeekers = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem(localKey) || '[]') : [];
-            const found = localSeekers.find((s: any) => s.id === seekerId);
-            if (found) {
-                setDemoSeeker(found);
-            } else {
-                setIsDemoSeekerLoading(true);
-                getJobSeekerAction(seekerId, cid).then(res => {
-                    if (res.success && res.data) {
-                        setDemoSeeker(res.data);
-                    }
-                }).finally(() => setIsDemoSeekerLoading(false));
+            const visited = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+            const cid = isDemo ? (visited || '9ayHMyZf4SRw2gof1AM9') : (visited || undefined);
+            if (isDemo && cid) {
+                const localKey = `demo_job_seekers_${cid}`;
+                const localSeekers = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem(localKey) || '[]') : [];
+                const found = localSeekers.find((s: any) => s.id === seekerId);
+                if (found) {
+                    setDemoSeeker(found);
+                    return;
+                }
             }
+            setIsDemoSeekerLoading(true);
+            getJobSeekerAction(seekerId, cid).then(res => {
+                if (res.success && res.data) {
+                    setDemoSeeker(res.data);
+                }
+            }).finally(() => setIsDemoSeekerLoading(false));
         }
-    }, [seekerId]);
+    }, [seekerId, isDemo]);
 
     const existingSeeker = isDemo ? (demoSeeker || firestoreSeeker) : (firestoreSeeker || demoSeeker);
 
@@ -99,21 +102,22 @@ export default function EditSeekerPage() {
     
     const handleUpdate = async () => {
         const effectiveUserId = user?.uid || (isDemo ? 'demo-personal' : null);
-        const effectiveCommunityId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') || '9ayHMyZf4SRw2gof1AM9' : '9ayHMyZf4SRw2gof1AM9';
+        const visited = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+        const effectiveCommunityId = existingSeeker?.communityId || (isDemo ? (visited || '9ayHMyZf4SRw2gof1AM9') : (visited || undefined));
 
         if (!effectiveUserId || !seekerId) return;
 
         setIsSubmitting(true);
         const result = await updateJobSeekerProfileAction(seekerId, {
-            name: seekerName,
-            summary: seekerSummary,
+            name: seekerName.trim(),
+            summary: seekerSummary.trim(),
             profile: seekerProfile,
-            availableFrom: seekerAvailableFrom,
-            linkedin: seekerLinkedIn,
-            portfolio: seekerPortfolio,
-            email: seekerEmail,
-            phone: seekerPhone,
-            communityId: effectiveCommunityId,
+            availableFrom: seekerAvailableFrom ? seekerAvailableFrom.toISOString() : null,
+            linkedin: seekerLinkedIn.trim(),
+            portfolio: seekerPortfolio.trim(),
+            email: seekerEmail.trim(),
+            phone: seekerPhone.trim(),
+            ...(effectiveCommunityId ? { communityId: effectiveCommunityId } : {}),
         });
         
         if (result.success) {

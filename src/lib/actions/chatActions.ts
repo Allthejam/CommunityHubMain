@@ -27,20 +27,20 @@ export async function findOrCreateChatForItem(params: {
     const { firestore } = initializeAdminApp();
     const conversationsRef = firestore.collection('conversations');
 
-    // Check for an existing private chat between the two users
-    const query1 = conversationsRef
-      .where('memberIds', '==', [currentUserId, sellerId])
-      .where('scope', '==', 'private')
-      .limit(1);
+    // Check for an existing private chat between the two users using a single-field index-safe query
+    const memberSnap = await conversationsRef
+      .where('memberIds', 'array-contains', currentUserId)
+      .get();
 
-    const query2 = conversationsRef
-      .where('memberIds', '==', [sellerId, currentUserId])
-      .where('scope', '==', 'private')
-      .limit(1);
-
-    const [snapshot1, snapshot2] = await Promise.all([query1.get(), query2.get()]);
-
-    const existingChat = snapshot1.docs[0] || snapshot2.docs[0];
+    const existingChat = memberSnap.docs.find((d) => {
+      const data = d.data();
+      return (
+        data.scope === 'private' &&
+        Array.isArray(data.memberIds) &&
+        data.memberIds.length === 2 &&
+        data.memberIds.includes(sellerId)
+      );
+    });
 
     if (existingChat) {
       // A chat already exists, return its ID
@@ -124,19 +124,20 @@ export async function findOrCreateChatForLostFoundItem(params: {
     const { firestore } = initializeAdminApp(isDemo ? 'comfeed' : undefined);
     const conversationsRef = firestore.collection('conversations');
 
-    // Check for an existing private chat between the two users
-    const query1 = conversationsRef
-      .where('memberIds', '==', [currentUserId, reporterId])
-      .where('scope', '==', 'private')
-      .limit(1);
+    // Check for an existing private chat between the two users using a single-field index-safe query
+    const memberSnap = await conversationsRef
+      .where('memberIds', 'array-contains', currentUserId)
+      .get();
 
-    const query2 = conversationsRef
-      .where('memberIds', '==', [reporterId, currentUserId])
-      .where('scope', '==', 'private')
-      .limit(1);
-
-    const [snapshot1, snapshot2] = await Promise.all([query1.get(), query2.get()]);
-    const existingChat = snapshot1.docs[0] || snapshot2.docs[0];
+    const existingChat = memberSnap.docs.find((d) => {
+      const data = d.data();
+      return (
+        data.scope === 'private' &&
+        Array.isArray(data.memberIds) &&
+        data.memberIds.length === 2 &&
+        data.memberIds.includes(reporterId)
+      );
+    });
 
     if (existingChat) {
       // Add a message referencing the item inquiry in existing conversation

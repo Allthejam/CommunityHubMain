@@ -2,8 +2,8 @@
 
 'use server';
 
-import { initializeAdminApp } from "@/firebase/admin-app";
-import { Timestamp, FieldValue, collection, query, where, getDocs } from "firebase-admin/firestore";
+import { initializeAdminApp, findCommunityLeaderIds } from "@/firebase/admin-app";
+import { Timestamp, FieldValue } from "firebase-admin/firestore";
 import { sendPushNotificationAction } from './notificationActions';
 import { sendEmail } from './emailActions';
 import { uploadImageAction } from './storageActions';
@@ -75,39 +75,28 @@ export async function updateAdvertAction(advertData: {
 
     await advertRef.update(updatePayload);
     
-    // Notify leader
-    const advertDoc = await advertRef.get();
-    const fullAdvertData = advertDoc.data();
-    if(fullAdvertData && fullAdvertData.communityId) {
-        const usersRef = firestore.collection('users');
-        const roleQuery = usersRef
-            .where(`communityRoles.${fullAdvertData.communityId}.role`, 'in', ['leader', 'president'])
-            .limit(1);
-        let leaderSnapshot = await roleQuery.get();
-
-        if (leaderSnapshot.empty) {
-            const primaryLeaderQuery = usersRef
-                .where('homeCommunityId', '==', fullAdvertData.communityId)
-                .where('role', 'in', ['leader', 'president'])
-                .limit(1);
-            leaderSnapshot = await primaryLeaderQuery.get();
+    // Notify leader safely (index-free)
+    try {
+      const advertDoc = await advertRef.get();
+      const fullAdvertData = advertDoc.data();
+      if (fullAdvertData && fullAdvertData.communityId) {
+        const leaderIds = await findCommunityLeaderIds(firestore, fullAdvertData.communityId, 1);
+        if (leaderIds.length > 0) {
+          await firestore.collection('notifications').add({
+            recipientId: leaderIds[0],
+            communityId: fullAdvertData.communityId,
+            type: 'Advert Approval Request',
+            subject: `Advert updated, needs re-approval: ${updatePayload.title}`,
+            from: updatePayload.businessName,
+            date: Timestamp.now(),
+            status: 'new',
+            relatedId: id,
+            targetApp: 'main'
+          });
         }
-
-        if (!leaderSnapshot.empty) {
-            const leaderId = leaderSnapshot.docs[0].id;
-            // Use add() to create a new notification document
-            await firestore.collection('notifications').add({
-                recipientId: leaderId,
-                communityId: fullAdvertData.communityId,
-                type: 'Advert Approval Request',
-                subject: `Advert updated, needs re-approval: ${updatePayload.title}`,
-                from: updatePayload.businessName,
-                date: Timestamp.now(),
-                status: 'new',
-                relatedId: id,
-                targetApp: 'main'
-            });
-        }
+      }
+    } catch (notifErr) {
+      console.warn("Non-fatal warning sending advert update notification:", notifErr);
     }
     
     return { success: true };
@@ -372,33 +361,23 @@ export async function submitAdvertForApprovalAction(params: {
         }
 
         if (initialStatus === 'Pending Approval' && communityIdToLink) {
-            const usersRef = firestore.collection('users');
-            const roleQuery = usersRef
-                .where(`communityRoles.${communityIdToLink}.role`, 'in', ['leader', 'president'])
-                .limit(1);
-            let leaderSnapshot = await roleQuery.get();
-
-            if (leaderSnapshot.empty) {
-                const primaryLeaderQuery = usersRef
-                    .where('homeCommunityId', '==', communityIdToLink)
-                    .where('role', 'in', ['leader', 'president'])
-                    .limit(1);
-                leaderSnapshot = await primaryLeaderQuery.get();
-            }
-            
-            if (!leaderSnapshot.empty) {
-                const leaderId = leaderSnapshot.docs[0].id;
-                await firestore.collection('notifications').add({
-                    recipientId: leaderId,
-                    communityId: communityIdToLink,
-                    type: 'Advert Approval Request',
-                    subject: `New advert for approval: ${advertData.title}`,
-                    from: advertData.businessName || userProfile?.name,
-                    date: Timestamp.now(),
-                    status: 'new',
-                    relatedId: advertRef.id,
-                    targetApp: 'main'
-                });
+            try {
+                const leaderIds = await findCommunityLeaderIds(firestore, communityIdToLink, 1);
+                if (leaderIds.length > 0) {
+                    await firestore.collection('notifications').add({
+                        recipientId: leaderIds[0],
+                        communityId: communityIdToLink,
+                        type: 'Advert Approval Request',
+                        subject: `New advert for approval: ${advertData.title}`,
+                        from: advertData.businessName || userProfile?.name,
+                        date: Timestamp.now(),
+                        status: 'new',
+                        relatedId: advertRef.id,
+                        targetApp: 'main'
+                    });
+                }
+            } catch (notifErr) {
+                console.warn("Non-fatal warning sending advert submission notification:", notifErr);
             }
         }
         

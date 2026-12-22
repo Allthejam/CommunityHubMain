@@ -147,9 +147,9 @@ export default function CreateVacancyPage() {
       return rawUserBusinesses
         .filter((doc: any) => {
           if (showhomeBusinessIds.includes(doc.id)) return false;
-          if (doc.communityId === 'c_showhome' || doc.communityId === '9ayHMyZf4SRw2gof1AM9' || !doc.communityId) return false;
-          if (communityId && doc.communityId !== communityId) return false;
-          return true;
+          const bizCommId = doc.primaryCommunityId || doc.communityId;
+          if (bizCommId === 'c_showhome' || bizCommId === '9ayHMyZf4SRw2gof1AM9') return false;
+          return Boolean(doc.businessName || doc.name);
         })
         .map((doc: any) => ({
           id: doc.id,
@@ -159,6 +159,14 @@ export default function CreateVacancyPage() {
     }
     return [];
   }, [isDemo, communityId, rawUserBusinesses]);
+
+  // If the user doesn't have any linked business listings, default the selector to 'other'
+  // so the Employer Name input is immediately open and obvious.
+  React.useEffect(() => {
+    if (!businessesLoading && userBusinesses.length === 0 && !vacancyBusinessId) {
+      setVacancyBusinessId('other');
+    }
+  }, [businessesLoading, userBusinesses.length, vacancyBusinessId]);
 
   React.useEffect(() => {
     const getCameraStream = async () => {
@@ -217,10 +225,22 @@ export default function CreateVacancyPage() {
     if (videoRef.current && canvasRef.current) {
         const video = videoRef.current;
         const canvas = canvasRef.current;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        canvas.getContext('2d')?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-        setCustomLogo(canvas.toDataURL('image/jpeg', 0.9));
+        const maxDim = 800;
+        let width = video.videoWidth || 640;
+        let height = video.videoHeight || 480;
+        if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+            } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+            }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d')?.drawImage(video, 0, 0, width, height);
+        setCustomLogo(canvas.toDataURL('image/jpeg', 0.82));
         setIsCameraOpen(false);
     }
   };
@@ -229,86 +249,132 @@ export default function CreateVacancyPage() {
     const file = event.target.files?.[0];
     if (file) {
         const reader = new FileReader();
-        reader.onloadend = () => setCustomLogo(reader.result as string);
+        reader.onloadend = () => {
+            const dataUrl = reader.result as string;
+            const img = new window.Image();
+            img.onerror = () => setCustomLogo(dataUrl);
+            img.onload = () => {
+                try {
+                    const maxDim = 800;
+                    let { width, height } = img;
+                    if (width > maxDim || height > maxDim) {
+                        if (width >= height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    setCustomLogo(ctx ? (ctx.drawImage(img, 0, 0, width, height), canvas.toDataURL('image/jpeg', 0.82)) : dataUrl);
+                } catch {
+                    setCustomLogo(dataUrl);
+                }
+            };
+            img.src = dataUrl;
+        };
         reader.readAsDataURL(file);
     }
   };
   
   const handlePostVacancy = async () => {
-    const effectiveCommunityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
+    const effectiveCommunityId =
+      (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) ||
+      (userProfile as any)?.impersonating?.communityId ||
+      userProfile?.primaryHomeCommunityId ||
+      userProfile?.homeCommunityId ||
+      userProfile?.communityId ||
+      (isDemo ? '9ayHMyZf4SRw2gof1AM9' : 'N3SarfGXPLxBI7XcsinX');
     const effectiveUserId = user?.uid || (isDemo ? 'demo-personal' : null);
 
     if (!effectiveUserId || !effectiveCommunityId) {
-        toast({ title: "Error", description: "You must be logged in to post a vacancy.", variant: "destructive" });
+        toast({ title: "Sign In Required", description: "You must be logged in to post a vacancy.", variant: "destructive" });
         return;
     }
 
     const isOtherBusiness = vacancyBusinessId === 'other' || !vacancyBusinessId;
     const selectedBusiness = userBusinesses.find(b => b.id === vacancyBusinessId);
-    const companyName = isOtherBusiness ? (vacancyOtherBusiness || 'Local Community Enterprise') : selectedBusiness?.name;
-    const companyLogo = isOtherBusiness ? customLogo : selectedBusiness?.logoImage;
+    const companyName = (isOtherBusiness ? (vacancyOtherBusiness.trim() || 'Local Community Employer') : selectedBusiness?.name)?.trim();
+    const companyLogo = (isOtherBusiness ? customLogo : selectedBusiness?.logoImage) || null;
+    const plainLongDesc = (vacancyLongDesc || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').trim();
 
-    if (!companyName || !vacancyJobTitle || !vacancyShortDesc || !vacancyLongDesc) {
-        toast({ title: "Missing Information", description: "Please fill out all required fields.", variant: "destructive" });
+    if (!vacancyJobTitle.trim()) {
+        toast({ title: "Job Title Required", description: "Please enter a job title for this vacancy.", variant: "destructive" });
         return;
     }
+    if (!companyName) {
+        toast({ title: "Employer Name Required", description: "Please select a business or enter an employer name.", variant: "destructive" });
+        return;
+    }
+    if (!vacancyShortDesc.trim()) {
+        toast({ title: "Short Description Required", description: "Please enter a brief summary for the job board listing.", variant: "destructive" });
+        return;
+    }
+    const finalFullDesc = plainLongDesc ? vacancyLongDesc : `<p>${vacancyShortDesc.trim()}</p>`;
     
     setIsSubmittingVacancy(true);
-    
-    const formattedSalary = vacancySalary ? `£${vacancySalary} ${payFrequencies.find(f => f.value === vacancySalaryFrequency)?.label || 'per year'}` : "Not specified";
+    try {
+      const formattedSalary = vacancySalary ? `£${vacancySalary} ${payFrequencies.find(f => f.value === vacancySalaryFrequency)?.label || 'per year'}` : "Not specified";
 
-    const result = await postJobVacancyAction({
-        title: vacancyJobTitle,
-        company: companyName,
-        companyLogo: companyLogo,
-        businessId: isOtherBusiness ? null : vacancyBusinessId,
-        jobType: vacancyJobType || 'Full Time',
-        salary: formattedSalary,
-        shortDescription: vacancyShortDesc,
-        fullDescription: vacancyLongDesc,
-        website: vacancyWebsite,
-        applicationEmail: applicationEmail,
-        applicationPhone: applicationPhone,
-        indeedApplyUrl: indeedApplyUrl,
-        linkedinApplyUrl: linkedinApplyUrl,
-        communityId: effectiveCommunityId,
-        ownerId: effectiveUserId,
-    });
+      const result = await postJobVacancyAction({
+          title: vacancyJobTitle.trim(),
+          company: companyName,
+          companyLogo: companyLogo,
+          businessId: isOtherBusiness ? null : vacancyBusinessId,
+          jobType: vacancyJobType || 'Full Time',
+          salary: formattedSalary,
+          shortDescription: vacancyShortDesc.trim(),
+          fullDescription: finalFullDesc,
+          website: vacancyWebsite.trim(),
+          applicationEmail: applicationEmail.trim(),
+          applicationPhone: applicationPhone.trim(),
+          indeedApplyUrl: indeedApplyUrl.trim(),
+          linkedinApplyUrl: linkedinApplyUrl.trim(),
+          communityId: effectiveCommunityId,
+          ownerId: effectiveUserId,
+      });
 
-    if (result.success) {
-        if (isDemo && typeof window !== 'undefined') {
-            const localKey = `demo_jobs_${effectiveCommunityId}`;
-            const existing = JSON.parse(sessionStorage.getItem(localKey) || '[]');
-            const newJob = {
-                id: `demo-job-${Date.now()}`,
-                title: vacancyJobTitle,
-                company: companyName,
-                companyLogo: companyLogo,
-                businessId: isOtherBusiness ? null : vacancyBusinessId,
-                jobType: vacancyJobType || 'Full Time',
-                salary: formattedSalary,
-                shortDescription: vacancyShortDesc,
-                fullDescription: vacancyLongDesc,
-                website: vacancyWebsite,
-                applicationEmail: applicationEmail,
-                applicationPhone: applicationPhone,
-                indeedApplyUrl: indeedApplyUrl,
-                linkedinApplyUrl: linkedinApplyUrl,
-                communityId: effectiveCommunityId,
-                ownerId: effectiveUserId,
-                createdAt: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + 28 * 86400000).toISOString(),
-            };
-            sessionStorage.setItem(localKey, JSON.stringify([newJob, ...existing]));
-            window.dispatchEvent(new CustomEvent('demo_jobs_updated'));
-        }
-        toast({ title: "Success", description: "Your job vacancy has been posted." });
-        router.push(`${demoPrefix}/jobs`);
-    } else {
-        toast({ title: "Error", description: result.error || "Could not post job vacancy.", variant: "destructive" });
+      if (result.success) {
+          if (isDemo && typeof window !== 'undefined') {
+              const localKey = `demo_jobs_${effectiveCommunityId}`;
+              const existing = JSON.parse(sessionStorage.getItem(localKey) || '[]');
+              const newJob = {
+                  id: `demo-job-${Date.now()}`,
+                  title: vacancyJobTitle.trim(),
+                  company: companyName,
+                  companyLogo: companyLogo,
+                  businessId: isOtherBusiness ? null : vacancyBusinessId,
+                  jobType: vacancyJobType || 'Full Time',
+                  salary: formattedSalary,
+                  shortDescription: vacancyShortDesc.trim(),
+                  fullDescription: finalFullDesc,
+                  website: vacancyWebsite.trim(),
+                  applicationEmail: applicationEmail.trim(),
+                  applicationPhone: applicationPhone.trim(),
+                  indeedApplyUrl: indeedApplyUrl.trim(),
+                  linkedinApplyUrl: linkedinApplyUrl.trim(),
+                  communityId: effectiveCommunityId,
+                  ownerId: effectiveUserId,
+                  createdAt: new Date().toISOString(),
+                  expiresAt: new Date(Date.now() + 28 * 86400000).toISOString(),
+              };
+              sessionStorage.setItem(localKey, JSON.stringify([newJob, ...existing]));
+              window.dispatchEvent(new CustomEvent('demo_jobs_updated'));
+          }
+          toast({ title: "Success", description: "Your job vacancy has been posted." });
+          router.push(`${demoPrefix}/jobs`);
+      } else {
+          toast({ title: "Error", description: result.error || "Could not post job vacancy.", variant: "destructive" });
+      }
+    } catch (err: any) {
+      toast({ title: "Error", description: err?.message || "Could not post job vacancy.", variant: "destructive" });
+    } finally {
+      setIsSubmittingVacancy(false);
     }
-    
-    setIsSubmittingVacancy(false);
   };
   
     return (
@@ -362,7 +428,7 @@ export default function CreateVacancyPage() {
                                 <Label>Company Logo / Photo</Label>
                                 {customLogo ? (
                                     <div className="relative w-32 h-32">
-                                        <Image src={customLogo} alt="Logo Preview" fill className="rounded-md object-contain border bg-muted" />
+                                        <Image src={customLogo} alt="Logo Preview" fill unoptimized={customLogo.startsWith('data:')} className="rounded-md object-contain border bg-muted" />
                                         <Button 
                                             type="button" 
                                             variant="destructive" 

@@ -13,7 +13,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 
-import { getJobVacancyAction } from '@/lib/actions/jobActions';
+import { getJobVacancyAction, deleteJobVacancyAction } from '@/lib/actions/jobActions';
 
 type JobData = {
     id: string;
@@ -60,23 +60,25 @@ export default function JobListingPage() {
 
     useEffect(() => {
         if (jobId) {
-            const cid = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') || '9ayHMyZf4SRw2gof1AM9' : '9ayHMyZf4SRw2gof1AM9';
-            // Check session storage first
-            const localKey = `demo_jobs_${cid}`;
-            const localJobs = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem(localKey) || '[]') : [];
-            const found = localJobs.find((j: any) => j.id === jobId);
-            if (found) {
-                setDemoJob(found);
-            } else {
-                setIsDemoLoading(true);
-                getJobVacancyAction(jobId as string, cid).then(res => {
-                    if (res.success && res.data) {
-                        setDemoJob(res.data);
-                    }
-                }).finally(() => setIsDemoLoading(false));
+            const visited = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+            const cid = isDemo ? (visited || '9ayHMyZf4SRw2gof1AM9') : (visited || undefined);
+            if (isDemo && cid) {
+                const localKey = `demo_jobs_${cid}`;
+                const localJobs = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem(localKey) || '[]') : [];
+                const found = localJobs.find((j: any) => j.id === jobId);
+                if (found) {
+                    setDemoJob(found);
+                    return;
+                }
             }
+            setIsDemoLoading(true);
+            getJobVacancyAction(jobId as string, cid).then(res => {
+                if (res.success && res.data) {
+                    setDemoJob(res.data);
+                }
+            }).finally(() => setIsDemoLoading(false));
         }
-    }, [jobId]);
+    }, [jobId, isDemo]);
 
     const job = isDemo ? (demoJob || firestoreJob) : (firestoreJob || demoJob);
     const loading = isDemo ? (isDemoLoading && !job) : (firestoreLoading && !job);

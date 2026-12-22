@@ -26,7 +26,57 @@ import { reportLostOrFoundItemAction } from "@/lib/actions/lostAndFoundActions";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 
 
-export function ReportItemForm() {
+async function compressLostFoundImage(file: File, maxDim = 1200, quality = 0.8): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read image'));
+        reader.onload = () => {
+            const dataUrl = reader.result as string;
+            if (typeof window === 'undefined') {
+                resolve(dataUrl);
+                return;
+            }
+            const img = new window.Image();
+            img.onerror = () => resolve(dataUrl);
+            img.onload = () => {
+                try {
+                    let { width, height } = img;
+                    if (width > maxDim || height > maxDim) {
+                        if (width >= height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        resolve(dataUrl);
+                        return;
+                    }
+                    ctx.drawImage(img, 0, 0, width, height);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                } catch {
+                    resolve(dataUrl);
+                }
+            };
+            img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+export function ReportItemForm({
+    activeCommunityId,
+    onReported,
+}: {
+    activeCommunityId?: string | null;
+    onReported?: (createdItem?: any, reportedType?: 'lost' | 'found') => void;
+} = {}) {
     const [open, setOpen] = useState(false);
     const [itemType, setItemType] = useState<'lost' | 'found'>('lost');
     const [description, setDescription] = useState('');
@@ -112,20 +162,35 @@ export function ReportItemForm() {
         if (videoRef.current && canvasRef.current) {
             const video = videoRef.current;
             const canvas = canvasRef.current;
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            canvas.getContext('2d')?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-            setImage(canvas.toDataURL('image/jpeg', 0.9));
+            const maxDim = 1200;
+            let width = video.videoWidth || 800;
+            let height = video.videoHeight || 600;
+            if (width > maxDim || height > maxDim) {
+                if (width >= height) {
+                    height = Math.round((height * maxDim) / width);
+                    width = maxDim;
+                } else {
+                    width = Math.round((width * maxDim) / height);
+                    height = maxDim;
+                }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext('2d')?.drawImage(video, 0, 0, width, height);
+            setImage(canvas.toDataURL('image/jpeg', 0.8));
             setIsCameraOpen(false);
         }
     };
 
-    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => setImage(reader.result as string);
-            reader.readAsDataURL(file);
+            try {
+                const compressed = await compressLostFoundImage(file);
+                setImage(compressed);
+            } catch {
+                toast({ variant: 'destructive', title: 'Image Error', description: 'Could not process image file.' });
+            }
         }
     };
 
@@ -140,64 +205,78 @@ export function ReportItemForm() {
 
     const handleSubmit = async () => {
         const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
-        const effectiveCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (userProfile?.communityId || (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || 'N3SarfGXPLxBI7XcsinX');
+        const visitedId = typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+        const effectiveCommunityId = isDemo
+            ? '9ayHMyZf4SRw2gof1AM9'
+            : (activeCommunityId || visitedId || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
         const effectiveOwnerId = user?.uid || (isDemo ? 'demo-personal' : '');
-        const effectiveReporterName = userProfile?.name || (isDemo ? 'Demo Resident' : 'Community Member');
+        const effectiveReporterName = userProfile?.name || user?.displayName || (isDemo ? 'Demo Resident' : 'Community Member');
 
+        if (!effectiveOwnerId) {
+            toast({ variant: 'destructive', title: 'Sign In Required', description: 'Please sign in to report a lost or found item.' });
+            return;
+        }
         if (!effectiveCommunityId) {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not determine your community.'});
             return;
         }
-        if (!description || !location || !date) {
-            toast({ variant: 'destructive', title: 'Missing Fields', description: 'Please fill out all required fields.'});
+        if (!description.trim() || !location.trim() || !date) {
+            toast({ variant: 'destructive', title: 'Missing Fields', description: 'Please fill out description, location, and date.'});
             return;
         }
 
         setIsSubmitting(true);
-        const newItem = {
-            id: `lf-${Date.now()}`,
-            type: itemType,
-            description,
-            location,
-            date: date.toISOString(),
-            image,
-            ownerId: effectiveOwnerId,
-            communityId: effectiveCommunityId,
-            reporterName: effectiveReporterName,
-            isAnonymous,
-            status: 'active',
-        };
+        try {
+            const submittedType = itemType;
+            const newItem = {
+                id: `lf-${Date.now()}`,
+                type: itemType,
+                description: description.trim(),
+                location: location.trim(),
+                date: date.toISOString(),
+                image,
+                ownerId: effectiveOwnerId,
+                communityId: effectiveCommunityId,
+                reporterName: effectiveReporterName,
+                isAnonymous,
+                status: 'active',
+            };
 
-        if (isDemo && typeof window !== 'undefined') {
-            try {
-                const existing = JSON.parse(sessionStorage.getItem(`demo_lost_found_${effectiveCommunityId}`) || localStorage.getItem(`demo_lost_found_${effectiveCommunityId}`) || '[]');
-                existing.unshift(newItem);
-                sessionStorage.setItem(`demo_lost_found_${effectiveCommunityId}`, JSON.stringify(existing));
-                localStorage.setItem(`demo_lost_found_${effectiveCommunityId}`, JSON.stringify(existing));
-                window.dispatchEvent(new CustomEvent('demo_lost_found_updated', { detail: existing }));
-            } catch (e) {}
+            if (isDemo && typeof window !== 'undefined') {
+                try {
+                    const existing = JSON.parse(sessionStorage.getItem(`demo_lost_found_${effectiveCommunityId}`) || localStorage.getItem(`demo_lost_found_${effectiveCommunityId}`) || '[]');
+                    existing.unshift(newItem);
+                    sessionStorage.setItem(`demo_lost_found_${effectiveCommunityId}`, JSON.stringify(existing));
+                    localStorage.setItem(`demo_lost_found_${effectiveCommunityId}`, JSON.stringify(existing));
+                    window.dispatchEvent(new CustomEvent('demo_lost_found_updated', { detail: existing }));
+                } catch (e) {}
+            }
+
+            const result = await reportLostOrFoundItemAction({
+                type: itemType,
+                description: description.trim(),
+                location: location.trim(),
+                date: date.toISOString(),
+                image,
+                ownerId: effectiveOwnerId,
+                communityId: effectiveCommunityId,
+                reporterName: effectiveReporterName,
+                isAnonymous,
+            });
+
+            if (result.success || isDemo) {
+                toast({ title: '🎉 Item Reported Live!', description: 'Your report is now live on the community lost & found board.' });
+                setOpen(false);
+                resetForm();
+                onReported?.(result.item || newItem, submittedType);
+            } else {
+                toast({ variant: 'destructive', title: 'Submission Failed', description: result.error || 'Could not report item.' });
+            }
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Submission Failed', description: err?.message || 'Could not report item.' });
+        } finally {
+            setIsSubmitting(false);
         }
-
-        const result = await reportLostOrFoundItemAction({
-            type: itemType,
-            description,
-            location,
-            date,
-            image,
-            ownerId: effectiveOwnerId,
-            communityId: effectiveCommunityId,
-            reporterName: effectiveReporterName,
-            isAnonymous,
-        });
-
-        if (result.success || isDemo) {
-            toast({ title: '🎉 Item Reported Live!', description: 'Your report is now live on the community lost & found board.' });
-            setOpen(false);
-            resetForm();
-        } else {
-            toast({ variant: 'destructive', title: 'Submission Failed', description: result.error });
-        }
-        setIsSubmitting(false);
     }
     
   return (
@@ -267,7 +346,7 @@ export function ReportItemForm() {
                 <Label>Image</Label>
                 {image ? (
                         <div className="relative w-40 h-32">
-                        <Image src={image} alt="Preview" fill style={{objectFit:"cover"}} className="rounded-md" />
+                        <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} style={{objectFit:"cover"}} className="rounded-md" />
                         <Button type="button" variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={() => setImage(null)}><X className="h-4 w-4" /></Button>
                     </div>
                 ) : (
