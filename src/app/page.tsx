@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Auth, setPersistence, browserLocalPersistence, browserSessionPersistence, signInWithEmailAndPassword, sendEmailVerification, type User } from 'firebase/auth'
-import { Eye, EyeOff, Loader2, ArrowLeft, Megaphone, Info, Sparkles, Store, Users, Briefcase, ShieldAlert, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, Loader2, ArrowLeft, Megaphone, Info, Sparkles, Store, Users, Briefcase, ShieldAlert, ArrowRight, Headphones, BookOpen } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -363,6 +363,13 @@ export default function SignInPage() {
                         <Info className="h-3.5 w-3.5 text-primary/70" />
                         <span>Curious what Community Hub is all about? <strong className="font-semibold text-primary underline underline-offset-2">About Us</strong></span>
                     </Link>
+                    <Link
+                        href="/why-not"
+                        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-amber-500 transition-colors py-1.5 px-3 rounded-full hover:bg-muted/50 border border-transparent hover:border-amber-500/40 text-center"
+                    >
+                        <Headphones className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        <span>New here? <strong className="font-semibold text-amber-600 dark:text-amber-400 underline underline-offset-2">Listen to the &ldquo;Why Not?&rdquo; Podcast &amp; Public Q&amp;A &rarr;</strong></span>
+                    </Link>
                 </div>
                 </CardFooter>
             </form>
@@ -382,6 +389,36 @@ export default function SignInPage() {
           <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             Community Hub is an algorithm-free local platform bringing together residents, independent high street businesses, community councils, and regional authorities with complete data privacy and real-time civil emergency resilience.
           </p>
+        </div>
+
+        {/* Featured Public Podcast & Master Q&A Banner */}
+        <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950 text-white p-5 sm:p-6 text-left shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5 max-w-xl">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+              <Headphones className="h-3.5 w-3.5" />
+              <span>Public Audio Interview &amp; Platform Q&amp;A (No Login Needed)</span>
+            </div>
+            <h3 className="text-base sm:text-lg font-extrabold tracking-tight">
+              &ldquo;Why Not Use Community Hub?&rdquo; — Hear the 2-Host Interview &amp; Full Q&amp;A
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Listen to a candid devil&apos;s-advocate breakdown of how free resident accounts, our 70% local community give-back, connected town networks, and 0%-commission mobile till work — or search 20+ plain-English Q&amp;As.
+            </p>
+          </div>
+          <div className="flex flex-wrap sm:flex-col gap-2 shrink-0">
+            <Button asChild size="sm" className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs gap-1.5">
+              <Link href="/why-not">
+                <Headphones className="h-3.5 w-3.5" />
+                Listen to Podcast
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline" className="border-white/25 bg-white/5 hover:bg-white/15 text-white font-semibold text-xs gap-1.5">
+              <Link href="/why-not#master-qa">
+                <BookOpen className="h-3.5 w-3.5" />
+                Browse Public Q&amp;A
+              </Link>
+            </Button>
+          </div>
         </div>
 
         {/* 4 Quick Discovery Cards */}
@@ -469,6 +506,9 @@ export default function SignInPage() {
 
         {/* Semantic Navigation Footer */}
         <nav aria-label="Public Navigation" className="pt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground border-t">
+          <Link href="/why-not" className="hover:text-emerald-600 transition-colors font-semibold text-emerald-600 dark:text-emerald-400">
+            Podcast &amp; Public Q&amp;A
+          </Link>
           <Link href="/public-directory" className="hover:text-emerald-600 transition-colors">
             Public Directory
           </Link>

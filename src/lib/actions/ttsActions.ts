@@ -1,7 +1,7 @@
 
 'use server';
 
-import { initializeAdminApp } from '@/firebase/admin-app';
+import { initializeAdminApp, DEFAULT_STORAGE_BUCKET } from '@/firebase/admin-app';
 import { getStorage } from 'firebase-admin/storage';
 import { ttsFlow } from '@/ai/flows/tts-flow';
 
@@ -31,7 +31,7 @@ export async function generateAndSaveAudioAction(params: {
 
     // 2. Upload to Storage
     const { adminApp } = initializeAdminApp();
-    const bucket = getStorage(adminApp).bucket(process.env.GCLOUD_STORAGE_BUCKET);
+    const bucket = getStorage(adminApp).bucket(DEFAULT_STORAGE_BUCKET);
     const storagePath = `audioTours/${tourId}.wav`;
 
     const match = ttsResult.media.match(/^data:(audio\/[a-zA-Z0-9-+.]+);base64,(.*)$/);

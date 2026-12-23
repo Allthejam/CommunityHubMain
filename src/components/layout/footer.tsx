@@ -102,6 +102,9 @@ export default function Footer() {
                         <span>&copy; {new Date().getFullYear()} Community Hub. All rights reserved.</span>
                     </div>
                     <div className="flex items-center gap-6">
+                        <Link href="/why-not" className="hover:text-primary transition-colors font-medium">
+                            Podcast &amp; Q&amp;A
+                        </Link>
                         <Link href="/" className="hover:text-primary transition-colors font-medium">
                             Sign In
                         </Link>
@@ -195,6 +198,7 @@ export default function Footer() {
                 <h4 className="font-semibold mb-4">Company</h4>
                 <nav className="flex flex-col space-y-2 items-center md:items-start">
                     <Link href="/about" className="text-sm hover:underline text-muted-foreground">About Us</Link>
+                    <Link href="/why-not" className="text-sm hover:underline text-muted-foreground flex items-center gap-1">Podcast &amp; Q&amp;A <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold px-1 rounded">No Login</span></Link>
                     <Link href="/careers" className="text-sm hover:underline text-muted-foreground">Careers</Link>
                     <Link href="/get-the-app" className="text-sm hover:underline text-muted-foreground">Get the App</Link>
                     {isClient ? (
