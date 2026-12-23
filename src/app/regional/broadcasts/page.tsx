@@ -333,7 +333,9 @@ export default function RegionalBroadcastsPage() {
 
               if (recipientEmails.length > 0) {
                 await sendEmail({
-                  to: recipientEmails,
+                  to: [],
+                  bcc: recipientEmails,
+                  forceBcc: true,
                   subject: `🚨 CRITICAL EMERGENCY ALERT: ${title}`,
                   htmlContent: `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 3px solid #dc2626; border-radius: 12px; overflow: hidden;">

@@ -58,39 +58,52 @@ async function dispatchAnnouncementNotifications(
     }
 
     const aud = announcementData.audience;
+    const targetRolesSet = new Set<string>();
     if (aud) {
-      const audCommunities: string[] = Array.isArray(aud.communities) ? aud.communities : [];
-      const audRegions: string[] = Array.isArray(aud.regions) ? aud.regions : [];
-      const audStates: string[] = Array.isArray(aud.states) ? aud.states : [];
-      const audCountries: string[] = Array.isArray(aud.countries) ? aud.countries : [];
-
-      audCommunities.forEach((id) => {
-        if (id) targetCommunitySet.add(id);
-      });
-
-      if (audRegions.length > 0 || audStates.length > 0 || audCountries.length > 0) {
-        const commSnap = await firestore.collection('communities').get();
-        commSnap.forEach((cDoc) => {
-          const c = cDoc.data();
-          if (
-            (c.regionId && audRegions.includes(c.regionId)) ||
-            (c.stateId && audStates.includes(c.stateId)) ||
-            (c.countryId && audCountries.includes(c.countryId))
-          ) {
-            targetCommunitySet.add(cDoc.id);
-          }
-        });
-      }
-
-      if (
-        announcementData.scope === 'platform' &&
-        !announcementData.isRegionalNetwork &&
-        targetCommunitySet.size === 0 &&
-        audRegions.length === 0 &&
-        audStates.length === 0 &&
-        audCountries.length === 0
-      ) {
+      if (aud.type === 'all') {
         isGlobalPlatform = true;
+      } else if (aud.type === 'roles' && Array.isArray(aud.roles)) {
+        aud.roles.forEach((r: string) => {
+          if (r) targetRolesSet.add(String(r).toLowerCase());
+        });
+      } else {
+        const audCommunities: string[] = Array.isArray(aud.communities) ? aud.communities : [];
+        const audRegions: string[] = Array.isArray(aud.regions) ? aud.regions : [];
+        const audStates: string[] = Array.isArray(aud.states) ? aud.states : [];
+        const audCountries: string[] = Array.isArray(aud.countries) ? aud.countries : [];
+
+        audCommunities.forEach((id) => {
+          if (id) targetCommunitySet.add(id);
+        });
+
+        if (audRegions.length > 0 || audStates.length > 0 || audCountries.length > 0) {
+          const commSnap = await firestore.collection('communities').get();
+          commSnap.forEach((cDoc) => {
+            const c = cDoc.data();
+            if (
+              (c.regionId && audRegions.includes(c.regionId)) ||
+              (c.stateId && audStates.includes(c.stateId)) ||
+              (c.countryId && audCountries.includes(c.countryId)) ||
+              (c.region && audRegions.includes(c.region)) ||
+              (c.state && audStates.includes(c.state)) ||
+              (c.country && audCountries.includes(c.country))
+            ) {
+              targetCommunitySet.add(cDoc.id);
+            }
+          });
+        }
+
+        if (
+          announcementData.scope === 'platform' &&
+          !announcementData.isRegionalNetwork &&
+          aud.type !== 'location' &&
+          targetCommunitySet.size === 0 &&
+          audRegions.length === 0 &&
+          audStates.length === 0 &&
+          audCountries.length === 0
+        ) {
+          isGlobalPlatform = true;
+        }
       }
     } else if (announcementData.scope === 'platform' && !announcementData.isRegionalNetwork && targetCommunitySet.size === 0) {
       isGlobalPlatform = true;
@@ -129,9 +142,26 @@ async function dispatchAnnouncementNotifications(
         });
       }
 
+      const emailLower = typeof u.email === 'string' ? u.email.trim().toLowerCase() : '';
+      const isSyntheticDemo =
+        u.isDemo === true ||
+        u.isSeeded === true ||
+        uid.startsWith('demo_') ||
+        emailLower.endsWith('@example.com') ||
+        emailLower.endsWith('@communityhub.demo');
+      if (isSyntheticDemo) return;
+
       const isCreator =
         uid === announcementData.ownerId || uid === announcementData.creatorId;
       let isTargeted = isGlobalPlatform || isCreator;
+
+      if (!isTargeted && targetRolesSet.size > 0) {
+        const uRole = String(u.role || '').toLowerCase();
+        const uAccountType = String(u.accountType || '').toLowerCase();
+        if (targetRolesSet.has(uRole) || targetRolesSet.has(uAccountType)) {
+          isTargeted = true;
+        }
+      }
 
       if (!isTargeted && targetCommunitySet.size > 0) {
         for (const cid of userCommunities) {
@@ -232,7 +262,7 @@ async function dispatchAnnouncementNotifications(
       }
     }
 
-    // Send emails if Emergency or explicitly requested
+    // Send emails via strict BCC privacy isolation if Emergency or explicitly requested
     const finalShouldSendEmail = isEmergency || shouldSendEmail;
     if (finalShouldSendEmail) {
       const emailRecipients = matchedMembers
@@ -241,7 +271,9 @@ async function dispatchAnnouncementNotifications(
 
       if (emailRecipients.length > 0) {
         await sendEmail({
-          to: emailRecipients,
+          to: [],
+          bcc: emailRecipients,
+          forceBcc: true,
           subject: pushTitle,
           htmlContent: `<h2>${announcementData.subject}</h2><div>${announcementData.message}</div>`,
         });
@@ -367,7 +399,7 @@ export async function createPlatformAnnouncementAction(
         firestore,
         newDocRef.id,
         announcementData,
-        params.type === 'Emergency'
+        params.type === 'Emergency' || Boolean((params as any).sendEmail)
       );
     }
 
