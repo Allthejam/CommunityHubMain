@@ -73,6 +73,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import { updateAnnouncementStatusAction } from '@/lib/actions/announcementActions';
 import { TargetAudienceDetails } from '@/components/target-audience-details';
 
@@ -657,9 +658,11 @@ export default function LeaderAnnouncementsPage() {
             {viewingAnnouncement && (
                 <div className="grid gap-4 py-4">
                     {viewingAnnouncement.image && (
-                        <div className="relative w-full aspect-video rounded-md overflow-hidden">
-                            <Image src={viewingAnnouncement.image} alt="Announcement Image" layout="fill" objectFit="cover" />
-                        </div>
+                        <FittedCardImage
+                            src={viewingAnnouncement.image}
+                            alt="Announcement Image"
+                            className="w-full h-64 rounded-md border"
+                        />
                     )}
                     <div className="space-y-1">
                         <h4 className="text-sm font-semibold">Subject</h4>

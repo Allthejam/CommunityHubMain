@@ -47,12 +47,15 @@ export function FittedCardImage({
     );
   }
 
+  const isUnoptimized = src.startsWith('data:') || src.startsWith('blob:');
+
   return (
     <div className={cn('relative overflow-hidden bg-muted/60', className)}>
       <Image
         src={src}
         alt=""
         fill
+        unoptimized={isUnoptimized}
         aria-hidden="true"
         className="object-cover blur-xl scale-110 opacity-45 pointer-events-none select-none"
       />
@@ -60,6 +63,7 @@ export function FittedCardImage({
         src={src}
         alt={alt}
         fill
+        unoptimized={isUnoptimized}
         priority={priority}
         className={cn('relative z-10 object-contain', imgClassName)}
         data-ai-hint={dataAiHint}

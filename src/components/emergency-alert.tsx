@@ -25,7 +25,7 @@ import {
 import { Button } from './ui/button'
 import { ScrollArea } from './ui/scroll-area'
 import { cn } from '@/lib/utils'
-import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 
 type EmergencyAlertProps = {
   allBroadcasts: Announcement[]
@@ -56,16 +56,18 @@ export default function EmergencyAlert({ allBroadcasts }: EmergencyAlertProps) {
                 {allBroadcasts.map((announcement) => (
                   <CarouselItem key={announcement.id}>
                     <Alert variant="destructive" className={cn("bg-destructive/10 border-destructive border-2")}>
-                        <div className="flex items-start gap-4">
+                        <div className="flex flex-col sm:flex-row items-start gap-4">
                             {announcement.image && (
-                                <div className="relative h-16 w-16 flex-shrink-0 rounded-md overflow-hidden">
-                                    <Image src={announcement.image} alt={announcement.subject} fill className="object-cover" />
-                                </div>
+                                <FittedCardImage
+                                    src={announcement.image}
+                                    alt={announcement.subject}
+                                    className="w-full sm:w-52 h-48 sm:h-36 flex-shrink-0 rounded-md border border-destructive/30"
+                                />
                             )}
-                            <div className="flex-1">
-                                <AlertTitle className="flex items-center gap-2"><Megaphone className="h-4 w-4" />{announcement.subject}</AlertTitle>
+                            <div className="flex-1 min-w-0">
+                                <AlertTitle className="flex items-center gap-2"><Megaphone className="h-4 w-4 shrink-0" />{announcement.subject}</AlertTitle>
                                 <AlertDescription
-                                    className="line-clamp-2"
+                                    className="line-clamp-3 mt-1"
                                     dangerouslySetInnerHTML={{ __html: announcement.message }}
                                 />
                             </div>
@@ -92,9 +94,11 @@ export default function EmergencyAlert({ allBroadcasts }: EmergencyAlertProps) {
             {allBroadcasts.map((announcement) => (
               <div key={announcement.id} className="p-4 rounded-lg border bg-secondary">
                  {announcement.image && (
-                    <div className="relative w-full aspect-video rounded-md overflow-hidden mb-4">
-                        <Image src={announcement.image} alt={announcement.subject} fill className="object-cover" />
-                    </div>
+                    <FittedCardImage
+                        src={announcement.image}
+                        alt={announcement.subject}
+                        className="w-full h-64 sm:h-80 rounded-md mb-4 border border-border/60"
+                    />
                  )}
                 <h3 className="font-bold text-lg mb-2">{announcement.subject}</h3>
                 <div
