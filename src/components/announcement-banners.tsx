@@ -1,4 +1,3 @@
-
 'use client';
 import { useRef, useState } from 'react';
 import { type Announcement } from '@/lib/announcement-data';
@@ -11,11 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ScrollArea } from './ui/scroll-area';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 import { FittedCardImage } from '@/components/ui/fitted-card-image';
 
 const AnnouncementItem = ({ announcement, context }: { announcement: Announcement, context: 'carousel' | 'dialog' }) => {
-    const fromText = announcement.creator 
-        ? `from ${announcement.creator}` 
+    const fromText = (announcement as any).creator 
+        ? `from ${(announcement as any).creator}` 
         : announcement.scope === 'platform' 
             ? 'from The Administrators' 
             : 'from Community Admin';
@@ -29,24 +29,21 @@ const AnnouncementItem = ({ announcement, context }: { announcement: Announcemen
 
     if (context === 'carousel') {
         return (
-            <div className={cn(baseClasses, colorClasses, "h-full flex flex-col")}>
-                {hasImage && (
-                    <FittedCardImage
-                        src={announcement.image!}
-                        alt={announcement.subject}
-                        className="w-full h-48 sm:h-56 rounded-md mb-3 border border-black/5 dark:border-white/10"
-                    />
-                )}
-                <div className="flex justify-between items-start gap-2 mb-1.5">
+            <div className={cn(baseClasses, colorClasses, "h-full")}>
+                <div className="flex justify-between items-start mb-2">
                     <h4 className={cn("font-semibold leading-tight line-clamp-1", isUrgent ? "text-amber-900 dark:text-amber-200" : "text-blue-900 dark:text-blue-200")}>{announcement.subject}</h4>
                     {isUrgent && <Badge variant="destructive" className="bg-amber-500 text-white flex-shrink-0">Urgent</Badge>}
                 </div>
-                <div className="flex-1 flex flex-col justify-between">
-                    <div
-                        className={cn("text-sm line-clamp-2", isUrgent ? "text-amber-800 dark:text-amber-300" : "text-blue-800 dark:text-blue-300")}
-                        dangerouslySetInnerHTML={{ __html: announcement.message }}
-                    />
-                    <p className="text-xs text-muted-foreground pt-2">{announcement.scheduledDates} - {fromText}</p>
+                <div className="flex gap-3">
+                    {hasImage && (
+                        <div className="relative w-16 h-16 rounded-md overflow-hidden flex-shrink-0">
+                            <Image src={announcement.image!} alt={announcement.subject} fill unoptimized={announcement.image!.startsWith('data:')} className="object-cover"/>
+                        </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                        <div className={cn("text-sm line-clamp-2", isUrgent ? "text-amber-800 dark:text-amber-300" : "text-blue-800 dark:text-blue-300")} dangerouslySetInnerHTML={{ __html: announcement.message }} />
+                        <p className="text-xs text-muted-foreground pt-2">{announcement.scheduledDates} - {fromText}</p>
+                    </div>
                 </div>
             </div>
         );
