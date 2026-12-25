@@ -52,6 +52,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CreateEventForm } from "@/components/create-event-form";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { PartnerBulletinBox } from "@/components/partner-bulletin-box";
 
 
 type BusinessListing = {
@@ -442,6 +443,9 @@ function EnterpriseDashboardPageContent() {
           Welcome! Manage your enterprise groups and platform-wide activities.
         </p>
       </div>
+
+      {/* Private HQ Partner Bulletin Box (Hidden from General Residents) */}
+      <PartnerBulletinBox dashboardGroup="enterprises" />
       
        {searchParams.get('payment') === 'success' && (
            <Alert className="bg-blue-50 border-blue-200">

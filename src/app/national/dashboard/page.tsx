@@ -27,6 +27,7 @@ import { doc, collection, query, where } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { PartnerBulletinBox } from "@/components/partner-bulletin-box";
 
 type Advert = {
     id: string;
@@ -114,6 +115,9 @@ export default function NationalDashboardPage() {
           Welcome, {userProfile?.name || 'Advertiser'}! Manage your platform-wide campaigns and analytics.
         </p>
       </div>
+
+      {/* Private HQ Partner Bulletin Box (Hidden from General Residents) */}
+      <PartnerBulletinBox dashboardGroup="national" />
 
       {hasError && (
           <Alert variant="default" className="bg-primary/5 border-primary/20">

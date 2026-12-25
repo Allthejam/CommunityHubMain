@@ -44,6 +44,7 @@ import { getCourierOrdersAction, updateOrderStatusAction } from '@/lib/actions/o
 import { addGalleryImageAction, deleteGalleryImageAction } from '@/lib/actions/galleryActions';
 import { useToast } from '@/hooks/use-toast';
 import { useActiveCommunityId } from '@/hooks/use-active-community-id';
+import { PartnerBulletinBox } from '@/components/partner-bulletin-box';
 import Link from 'next/link';
 
 type OrderStatus = 'Received' | 'Awaiting Payment' | 'Packed' | 'Shipped' | 'Ready for Collection' | 'Delivered/Collected' | 'Refunded' | 'Return to Stock';
@@ -367,6 +368,12 @@ export default function CourierDashboardPage() {
           Manage local deliveries, edit courier profile, manage photo gallery (max 10), and track performance for {communityData?.name || userProfile?.communityName || 'your community'}.
         </p>
       </div>
+
+      {/* Private HQ Partner Bulletin Box (Hidden from General Residents) */}
+      <PartnerBulletinBox
+        dashboardGroup="couriers"
+        communityNameOverride={communityData?.name}
+      />
 
       {/* 4 Core Courier Feature Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { PartnerBulletinBox } from "@/components/partner-bulletin-box";
 
 export default function ReporterDashboardPage() {
     return (
@@ -18,6 +19,7 @@ export default function ReporterDashboardPage() {
                     Welcome! Manage your news stories and view community information.
                 </p>
             </div>
+            <PartnerBulletinBox dashboardGroup="reporters" />
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 <Card>
                     <CardHeader>

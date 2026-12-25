@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PartnerBulletinBox } from '@/components/partner-bulletin-box';
 
 // SPATIAL CONTAINMENT HELPERS
 function getGeoJsonCoords(geojson: any): number[][] {
@@ -250,6 +251,12 @@ export default function RegionalDashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* Private HQ Partner Bulletin Box (Hidden from General Residents) */}
+        <PartnerBulletinBox
+          dashboardGroup="regional"
+          communityNameOverride={regionName}
+        />
 
         {/* Quick Stats Row - SYNCED WITH LIVE FIRESTORE DATA */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

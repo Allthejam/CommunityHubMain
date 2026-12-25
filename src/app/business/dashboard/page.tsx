@@ -44,6 +44,7 @@ import { BusinessStatusBadge } from "@/components/business-status-badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreateEventForm } from "@/components/create-event-form";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { PartnerBulletinBox } from "@/components/partner-bulletin-box";
 
 
 type BusinessListing = {
@@ -364,6 +365,9 @@ function BusinessDashboardPageContent() {
             Welcome to your business dashboard. Manage your listings, adverts, events, and finances.
         </p>
       </div>
+
+      {/* Private HQ Partner Bulletin Box (Hidden from General Residents) */}
+      <PartnerBulletinBox dashboardGroup="businesses" />
       
        {searchParams.get('payment') === 'success' && (
            <Alert className="bg-blue-50 border-blue-200">

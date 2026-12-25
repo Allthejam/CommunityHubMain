@@ -26,6 +26,7 @@ import { NewsCard } from "@/components/leader-dashboard/news-card";
 import { ReportsCard } from "@/components/leader-dashboard/reports-card";
 import { EmergencyPlanCard } from "@/components/leader-dashboard/emergency-card";
 import { ActivityChart } from "@/components/leader-dashboard/activity-chart";
+import { PartnerBulletinBox } from "@/components/partner-bulletin-box";
 import { useUser, useDoc, useMemoFirebase, useFirestore } from "@/firebase";
 import { doc } from 'firebase/firestore';
 import { Badge } from "@/components/ui/badge";
@@ -145,6 +146,14 @@ export default function LeaderDashboardPage() {
                 {/* Decorative background glow */}
                 <div className="absolute -right-16 -bottom-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
             </div>
+
+            {/* Private HQ Partner Bulletin Box (Hidden from General Residents) */}
+            {!isDemo && (
+                <PartnerBulletinBox
+                    dashboardGroup="leaders"
+                    communityNameOverride={communityName}
+                />
+            )}
 
             {/* Dashboard Cards Grid */}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
