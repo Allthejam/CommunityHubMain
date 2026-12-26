@@ -5,6 +5,7 @@ import { initializeAdminApp } from "@/firebase/admin-app";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { addMonths, isAfter, addYears } from 'date-fns';
 import { sendEmail } from './emailActions';
+import { sendLeaderExpiredRevertedEmailAction } from './leaderWelcomeEmailActions';
 import { getCommunityStripeStatusAction } from './stripeActions';
 
 type ActionResponse = {
@@ -352,6 +353,9 @@ export async function revertExpiredOrCancelledLeaderAction(params: {
   try {
     const { firestore } = initializeAdminApp();
     const userRef = firestore.collection('users').doc(userId);
+    let revertedUserEmail = '';
+    let revertedUserName = '';
+    let revertedCommunityName = '';
 
     const reverted = await firestore.runTransaction(async (tx) => {
       const userDoc = await tx.get(userRef);
@@ -363,9 +367,18 @@ export async function revertExpiredOrCancelledLeaderAction(params: {
         return false;
       }
 
+      revertedUserEmail = typeof userData.email === 'string' ? userData.email.trim() : '';
+      revertedUserName = userData.name || userData.displayName || 'Community Member';
+
       const communityId = userData.communityId || userData.homeCommunityId;
       const communityRef = communityId ? firestore.collection('communities').doc(communityId) : null;
       const communityDoc = communityRef ? await tx.get(communityRef) : null;
+      revertedCommunityName =
+        (communityDoc?.exists ? communityDoc.data()?.name : null) ||
+        userData.primaryHomeCommunityName ||
+        userData.homeCommunityName ||
+        userData.communityName ||
+        'your community';
 
       const userUpdate: Record<string, any> = {
         role: 'personal',
@@ -422,6 +435,14 @@ export async function revertExpiredOrCancelledLeaderAction(params: {
 
       return true;
     });
+
+    if (reverted && reason === 'expired' && revertedUserEmail && revertedUserEmail.includes('@')) {
+      sendLeaderExpiredRevertedEmailAction({
+        email: revertedUserEmail,
+        leaderName: revertedUserName,
+        communityName: revertedCommunityName,
+      }).catch((err) => console.warn('Could not send expired leader email:', err));
+    }
 
     return { success: true, ...(reverted ? {} : { error: 'Account is not an active unverified trial.' }) };
   } catch (error: any) {

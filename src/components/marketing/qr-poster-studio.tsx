@@ -121,7 +121,7 @@ export const POSTER_ACCOUNT_CONFIGS: PosterAccountConfig[] = [
       'Full Business Directory listing, local offers, and community event promotion',
       'Interactive eCommerce Storefront with Click & Collect and local Courier delivery',
       'Zero commission per order — keep your margins inside the local economy',
-      '40%+ of subscription revenue stays directly in your local community',
+      '70% of subscription revenue stays directly in your local community',
     ],
     ctaInstruction: 'Scan to Register Your Business',
     usesCommunityParam: true,
@@ -143,9 +143,9 @@ export const POSTER_ACCOUNT_CONFIGS: PosterAccountConfig[] = [
         ? `Step Up & Lead ${town}’s Digital Community Hub.`
         : 'Step Up & Lead Your Town’s Digital Community Hub.',
     defaultSubheadline: () =>
-      'Empower local residents, champion independent High Street shops, coordinate civil resilience, and earn 40%+ local revenue share.',
+      'Empower local residents, champion independent High Street shops, coordinate civil resilience, and earn an uncapped 70% local revenue share.',
     bullets: [
-      'Earn 40%–70% revenue share to fund local projects or run a sustainable hub',
+      'Earn an uncapped 70% revenue share to fund local projects or run a sustainable hub',
       'Publish 8:00 AM Leader Notices, Community Polls, Petitions & What’s On guides',
       'Approve local High Street businesses, charities, and community couriers',
       'Coordinate local Emergency & Civil Resilience (CEAP) protocols and volunteers',

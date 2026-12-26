@@ -32,6 +32,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { checkCommunityLeaderAction } from "@/lib/actions/communityActions";
 import { CommunitySelector, type CommunitySelection } from "@/components/community-selector";
 import { checkAndCreateMailingListsAction } from "@/lib/actions/userActions";
+import { sendLeaderWelcomeEmailAction } from "@/lib/actions/leaderWelcomeEmailActions";
 import { claimBusinessAction, getPublicBusinessByIdAction } from "@/lib/actions/publicDirectoryActions";
 import { LegalDocumentDisplay } from "@/components/legal-document-display";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -348,6 +349,20 @@ function SignUpFormInner({ accountType }: SignUpFormProps) {
             await checkAndCreateMailingListsAction(user.uid);
         } catch (e) {
             console.warn("Mailing list auto-creation failed, but continuing:", e);
+        }
+
+        if (accountType === 'leader' && user.email) {
+            try {
+                await sendLeaderWelcomeEmailAction({
+                    userId: user.uid,
+                    email: user.email,
+                    leaderName: `${firstName} ${lastName}`.trim() || user.email,
+                    communityId: finalCommunityId,
+                    communityName: finalCommunityName,
+                });
+            } catch (welcomeErr) {
+                console.warn("Leader welcome email dispatch warning:", welcomeErr);
+            }
         }
 
         if (claimBusinessId && accountType === 'business') {

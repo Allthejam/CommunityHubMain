@@ -4,6 +4,7 @@ import { initializeAdminApp } from "@/firebase/admin-app";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { sendEmail } from './emailActions';
+import { sendLeaderWelcomeEmailAction } from './leaderWelcomeEmailActions';
 
 type ActionResponse = {
   success: boolean;
@@ -845,19 +846,52 @@ export async function runAddCommunityToLeadership(params: {
     const userRef = firestore.collection('users').doc(userId);
     const communityRef = firestore.collection('communities').doc(communityId);
 
+    let claimedUserEmail = '';
+    let claimedUserName = '';
+    let claimedCommunityName = '';
+
     await firestore.runTransaction(async (transaction) => {
-        const communityDoc = await transaction.get(communityRef);
+        const [communityDoc, existingUserDoc] = await Promise.all([
+            transaction.get(communityRef),
+            transaction.get(userRef),
+        ]);
         if (!communityDoc.exists) throw new Error("Community not found.");
+        const commData = communityDoc.data() || {};
+        const uData = existingUserDoc.exists ? (existingUserDoc.data() || {}) : {};
+        claimedUserEmail = typeof uData.email === 'string' ? uData.email.trim() : '';
+        claimedUserName = uData.name || uData.displayName || 'Community Leader';
+        claimedCommunityName = commData.name || 'your community';
+
+        const needsTrialSetup = uData.onboardingCompleted !== true && !commData.stripeAccountId;
+        const trialExpiresAt = Timestamp.fromDate(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000));
 
         transaction.set(userRef, {
             'role': 'president',
             'title': 'President',
+            'accountType': 'leader',
             'homeCommunityId': communityId,
+            'primaryHomeCommunityId': uData.primaryHomeCommunityId || communityId,
             'communityId': communityId,
-            'communityName': communityDoc.data()?.name,
+            'communityName': commData.name,
+            'homeCommunityName': commData.name,
             'memberOf': FieldValue.arrayUnion(communityId),
+            ...(needsTrialSetup ? {
+                onboardingCompleted: false,
+                onboardingStep: uData.onboardingStep || 1,
+                onboardingSkipCount: uData.onboardingSkipCount || 0,
+                leaderTrialStartedAt: Timestamp.now(),
+                leaderTrialExpiresAt: trialExpiresAt,
+            } : {}),
+            communityRoles: {
+                ...(uData.communityRoles || {}),
+                [communityId]: { role: 'president', title: 'President' },
+            },
             permissions: {
+                ...(uData.permissions || {}),
+                isLeader: true,
+                hasBackOfficeAccess: true,
                 dashboards: {
+                    ...(uData.permissions?.dashboards || {}),
                     leader: true
                 }
             }
@@ -867,6 +901,16 @@ export async function runAddCommunityToLeadership(params: {
             'leaderCount': FieldValue.increment(1)
         });
     });
+
+    if (claimedUserEmail && claimedUserEmail.includes('@')) {
+        sendLeaderWelcomeEmailAction({
+            userId,
+            email: claimedUserEmail,
+            leaderName: claimedUserName,
+            communityId,
+            communityName: claimedCommunityName,
+        }).catch((err) => console.warn("Claim leadership welcome email warning:", err));
+    }
 
     return { success: true };
   } catch (error: any) {

@@ -27,6 +27,7 @@ import { ReportsCard } from "@/components/leader-dashboard/reports-card";
 import { EmergencyPlanCard } from "@/components/leader-dashboard/emergency-card";
 import { ActivityChart } from "@/components/leader-dashboard/activity-chart";
 import { PartnerBulletinBox } from "@/components/partner-bulletin-box";
+import { LeaderLaunchChecklist } from "@/components/leader-dashboard/leader-launch-checklist";
 import { useUser, useDoc, useMemoFirebase, useFirestore } from "@/firebase";
 import { doc } from 'firebase/firestore';
 import { Badge } from "@/components/ui/badge";
@@ -154,6 +155,15 @@ export default function LeaderDashboardPage() {
                     communityNameOverride={communityName}
                 />
             )}
+
+            {/* 5-Step Leader Launch & Uncapped 70% Revenue Checklist */}
+            <LeaderLaunchChecklist
+                communityId={communityId}
+                communityName={communityName}
+                communityData={communityData}
+                userProfile={userProfile}
+                demoPrefix={demoPrefix}
+            />
 
             {/* Dashboard Cards Grid */}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
