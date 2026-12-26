@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -101,7 +102,7 @@ function AdvertPreviewPageContent() {
             <Card className="overflow-hidden border-2 border-primary shadow-2xl">
               <div className="relative aspect-video w-full bg-muted">
                 {data.image ? (
-                  <Image src={data.image} alt={data.headline} fill className="object-cover" />
+                  <FittedCardImage src={data.image} alt={data.headline} className="w-full h-full" />
                 ) : (
                   <div className="flex items-center justify-center h-full text-muted-foreground">No image</div>
                 )}
@@ -152,7 +153,7 @@ function AdvertPreviewPageContent() {
           <Card className="overflow-hidden border shadow-md hover:shadow-lg transition-all">
             <div className="relative aspect-video w-full bg-muted">
               {data.image && (
-                <Image src={data.image} alt={data.headline} fill className="object-cover" />
+                <FittedCardImage src={data.image} alt={data.headline} className="w-full h-full" />
               )}
             </div>
             <CardHeader className="p-4 space-y-1">

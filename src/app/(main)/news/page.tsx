@@ -36,6 +36,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { collection, onSnapshot, query, where, doc } from "firebase/firestore";
@@ -54,15 +55,12 @@ export type NewsStory = {
 const NewsCard = ({ story }: { story: NewsStory }) => (
     <Card className="flex flex-col overflow-hidden">
         <CardHeader className="p-0">
-            <div className="relative w-full aspect-square bg-muted">
-                <Image
-                    src={story.image || 'https://picsum.photos/seed/news/600/400'}
-                    alt={story.title}
-                    fill
-                    className="object-cover"
-                    data-ai-hint={story.dataAiHint || 'news article'}
-                />
-            </div>
+            <FittedCardImage
+                src={story.image || 'https://picsum.photos/seed/news/600/400'}
+                alt={story.title}
+                className="w-full aspect-square"
+                dataAiHint={story.dataAiHint || 'news article'}
+            />
         </CardHeader>
         <CardContent className="p-4 flex-grow">
             <h3 className="font-semibold text-base line-clamp-2">{story.title}</h3>
@@ -79,15 +77,12 @@ const NewsCard = ({ story }: { story: NewsStory }) => (
 
 const NewsRow = ({ story }: { story: NewsStory }) => (
     <Card className="flex items-center p-4">
-        <div className="relative h-16 w-16 flex-shrink-0 mr-4 rounded-md overflow-hidden">
-            <Image
-                src={story.image || 'https://picsum.photos/seed/news-list/400'}
-                alt={story.title}
-                fill
-                className="object-cover"
-                data-ai-hint={story.dataAiHint || "news article"}
-            />
-        </div>
+        <FittedCardImage
+            src={story.image || 'https://picsum.photos/seed/news-list/400'}
+            alt={story.title}
+            className="h-16 w-16 flex-shrink-0 mr-4 rounded-md"
+            dataAiHint={story.dataAiHint || "news article"}
+        />
         <div className="flex-1">
             <h3 className="font-semibold">{story.title}</h3>
             <p className="text-sm text-muted-foreground">{story.author} - {format(story.date.toDate(), "PPP")}</p>

@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import {
   Search,
   ArrowUpDown,
@@ -1179,15 +1180,13 @@ export function PublicDirectoryView({
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 shrink-0 rounded-lg bg-muted border overflow-hidden flex items-center justify-center relative">
                           {b.logoImage ? (
-                            <Image
+                            <FittedCardImage
                               src={b.logoImage}
                               alt={
                                 b.imageAlt ||
                                 `${b.businessName} - ${b.businessCategory || 'Local Business'} in ${b.primaryCommunityName || b.city || 'Local Community'}, UK`
                               }
-                              width={40}
-                              height={40}
-                              className={`object-cover w-full h-full ${!b.isLive ? 'grayscale-[30%]' : ''}`}
+                              className={`w-full h-full ${!b.isLive ? 'grayscale-[30%]' : ''}`}
                             />
                           ) : (
                             <Building2 className="h-5 w-5 text-muted-foreground" />
@@ -1365,14 +1364,14 @@ export function PublicDirectoryView({
                 {/* Banner or Header Accent */}
                 <div className="relative h-32 w-full bg-gradient-to-r from-emerald-600/20 via-teal-600/20 to-sky-600/20 flex items-center justify-center p-4">
                   {b.bannerImage ? (
-                    <Image
+                    <FittedCardImage
                       src={b.bannerImage}
                       alt={
                         b.imageAlt ||
                         `${b.businessName} - ${b.businessCategory || 'Local Business'} in ${b.primaryCommunityName || b.city || 'Local Area'}, ${b.postcode ? b.postcode + ', ' : ''}UK`
                       }
-                      fill
-                      className={`object-cover ${b.isLive ? 'group-hover:scale-105' : 'grayscale-[40%]'} transition-transform duration-300`}
+                      className={`absolute inset-0 w-full h-full ${!b.isLive ? 'grayscale-[40%]' : ''}`}
+                      imgClassName={b.isLive ? 'group-hover:scale-105 transition-transform duration-300' : ''}
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-muted-foreground/40">
@@ -1381,7 +1380,7 @@ export function PublicDirectoryView({
                   )}
 
                   {/* Badges on top of card */}
-                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1 pointer-events-none">
+                  <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-1 pointer-events-none">
                     <Badge variant="secondary" className="text-[10px] bg-background/90 backdrop-blur font-semibold capitalize truncate max-w-[140px]">
                       {b.businessCategory?.replace(/-/g, ' ')}
                     </Badge>
@@ -1423,14 +1422,12 @@ export function PublicDirectoryView({
                   </div>
 
                   {/* Logo Avatar Overlay */}
-                  <div className="absolute -bottom-5 left-4 h-12 w-12 rounded-lg bg-card border-2 border-background shadow-md overflow-hidden flex items-center justify-center">
+                  <div className="absolute -bottom-5 left-4 z-20 h-12 w-12 rounded-lg bg-card border-2 border-background shadow-md overflow-hidden flex items-center justify-center">
                     {b.logoImage ? (
-                      <Image
+                      <FittedCardImage
                         src={b.logoImage}
                         alt={`${b.businessName} logo - ${b.primaryCommunityName || b.city || 'Local Area'}`}
-                        width={48}
-                        height={48}
-                        className={`object-cover w-full h-full ${!b.isLive ? 'grayscale-[30%]' : ''}`}
+                        className={`w-full h-full ${!b.isLive ? 'grayscale-[30%]' : ''}`}
                       />
                     ) : (
                       <Building2 className="h-6 w-6 text-muted-foreground" />
@@ -2093,13 +2090,12 @@ export function PublicDirectoryView({
               {/* Selected Image Preview with ALT tag indicator */}
               {newBizCoverImage && (
                 <div className="relative h-28 w-full rounded-lg overflow-hidden border mt-2 bg-muted">
-                  <Image
+                  <FittedCardImage
                     src={newBizCoverImage}
                     alt={activeImageAlt}
-                    fill
-                    className="object-cover"
+                    className="w-full h-full"
                   />
-                  <div className="absolute bottom-0 inset-x-0 bg-black/85 backdrop-blur-xs p-2 text-[10px] text-white/90 flex items-center justify-between">
+                  <div className="absolute bottom-0 inset-x-0 z-20 bg-black/85 backdrop-blur-xs p-2 text-[10px] text-white/90 flex items-center justify-between">
                     <span className="truncate pr-2">
                       <strong className="text-emerald-400">Image ALT Tag:</strong> &ldquo;{activeImageAlt}&rdquo;
                     </span>

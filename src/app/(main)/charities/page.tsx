@@ -5,6 +5,7 @@
 import * as React from "react";
 import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,15 +37,12 @@ const CharityCard = ({ charity }: { charity: Charity }) => (
         <DialogTrigger asChild>
             <Card className="flex flex-col overflow-hidden cursor-pointer hover:shadow-lg transition-shadow">
               <CardHeader className="p-0">
-                <div className="relative w-full aspect-square bg-muted">
-                    <Image
-                      src={charity.image || "https://picsum.photos/seed/charity/600/400"}
-                      alt={charity.title}
-                      fill
-                      className="object-cover"
-                      data-ai-hint={charity.dataAiHint || "charity work"}
-                    />
-                </div>
+                <FittedCardImage
+                  src={charity.image || "https://picsum.photos/seed/charity/600/400"}
+                  alt={charity.title}
+                  className="w-full aspect-square"
+                  dataAiHint={charity.dataAiHint || "charity work"}
+                />
               </CardHeader>
               <CardContent className="p-4 flex-grow">
                  <CardTitle className="text-base line-clamp-2">{charity.title}</CardTitle>
@@ -64,9 +62,11 @@ const CharityCard = ({ charity }: { charity: Charity }) => (
             <div className="grid overflow-y-auto">
               <ScrollArea className="px-6">
                   <div className="space-y-4 pr-1 pb-4">
-                      <div className="relative w-full aspect-video rounded-md overflow-hidden">
-                          <Image src={charity.image || "https://picsum.photos/seed/charity-dialog/600/400"} alt={charity.title} fill className="object-cover" />
-                      </div>
+                      <FittedCardImage
+                          src={charity.image || "https://picsum.photos/seed/charity-dialog/600/400"}
+                          alt={charity.title}
+                          className="w-full aspect-video rounded-md"
+                      />
                        <div className="text-sm text-muted-foreground prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: charity.description || '' }} />
                   </div>
               </ScrollArea>
@@ -90,15 +90,12 @@ const CharityRow = ({ charity }: { charity: Charity }) => (
     <Dialog>
         <DialogTrigger asChild>
             <Card className="flex items-center p-4 cursor-pointer hover:shadow-md transition-shadow">
-                <div className="relative h-16 w-16 flex-shrink-0 mr-4 rounded-md overflow-hidden">
-                    <Image
-                        src={charity.image || 'https://picsum.photos/seed/charity-list/400'}
-                        alt={charity.title}
-                        fill
-                        className="object-cover"
-                        data-ai-hint={charity.dataAiHint || "charity work"}
-                    />
-                </div>
+                <FittedCardImage
+                    src={charity.image || 'https://picsum.photos/seed/charity-list/400'}
+                    alt={charity.title}
+                    className="h-16 w-16 flex-shrink-0 mr-4 rounded-md"
+                    dataAiHint={charity.dataAiHint || "charity work"}
+                />
                 <div className="flex-1">
                     <h3 className="font-semibold">{charity.title}</h3>
                     <p className="text-sm text-muted-foreground">{charity.category}</p>
@@ -116,9 +113,11 @@ const CharityRow = ({ charity }: { charity: Charity }) => (
             <div className="grid overflow-y-auto">
               <ScrollArea className="px-6">
                   <div className="space-y-4 pr-1 pb-4">
-                      <div className="relative w-full aspect-video rounded-md overflow-hidden">
-                          <Image src={charity.image || "https://picsum.photos/seed/charity-dialog/600/400"} alt={charity.title} fill className="object-cover" />
-                      </div>
+                      <FittedCardImage
+                          src={charity.image || "https://picsum.photos/seed/charity-dialog/600/400"}
+                          alt={charity.title}
+                          className="w-full aspect-video rounded-md"
+                      />
                        <div className="text-sm text-muted-foreground prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: charity.description || '' }} />
                   </div>
               </ScrollArea>
@@ -247,7 +246,7 @@ const ApplyForListingDialog = () => {
 
     const handleSubmit = async () => {
         const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
-        const effectiveCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (userProfile?.communityId || (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || 'N3SarfGXPLxBI7XcsinX');
+        const effectiveCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
         const effectiveUserId = user?.uid || (isDemo ? 'demo-personal' : '');
 
         if (!effectiveCommunityId) {
@@ -331,8 +330,8 @@ const ApplyForListingDialog = () => {
                     <div className="space-y-2">
                         <Label>Image / Logo</Label>
                         {image ? (
-                             <div className="relative w-48 h-36">
-                                <Image src={image} alt="Preview" fill style={{objectFit:"cover"}} className="rounded-md" />
+                             <div className="relative w-48 h-36 bg-muted rounded-md overflow-hidden">
+                                <Image src={image} alt="Preview" fill unoptimized style={{objectFit:"contain"}} className="rounded-md" />
                                 <Button type="button" variant="destructive" size="icon" className="absolute -top-2 -right-2 h-7 w-7 rounded-full" onClick={() => setImage(null)}><X className="h-4 w-4" /></Button>
                             </div>
                         ) : (

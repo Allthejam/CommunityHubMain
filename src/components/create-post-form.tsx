@@ -230,7 +230,7 @@ export default function CreatePostForm({ communityId }: { communityId?: string }
          {image && (
             <div className="mt-4 flex justify-center md:justify-start md:pl-16">
                 <div className="relative w-32 h-32">
-                    <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} className="rounded-md object-cover" />
+                    <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} className="rounded-md object-contain bg-muted" />
                      <Button
                         type="button"
                         variant="destructive"

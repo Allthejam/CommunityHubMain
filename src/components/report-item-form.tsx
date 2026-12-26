@@ -346,7 +346,7 @@ export function ReportItemForm({
                 <Label>Image</Label>
                 {image ? (
                         <div className="relative w-40 h-32">
-                        <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} style={{objectFit:"cover"}} className="rounded-md" />
+                        <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} style={{objectFit:"contain"}} className="rounded-md bg-muted" />
                         <Button type="button" variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={() => setImage(null)}><X className="h-4 w-4" /></Button>
                     </div>
                 ) : (

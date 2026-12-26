@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 
 export type PartnerDashboardGroup =
   | 'leaders'
@@ -352,14 +353,16 @@ export function PartnerBulletinBox({
                       <button
                         type="button"
                         onClick={() => setLightboxImage({ url: heroImg, caption: greeting })}
-                        className="group relative w-full rounded-xl overflow-hidden border shadow-xs block"
+                        className="group relative w-full aspect-video rounded-xl overflow-hidden border shadow-xs block bg-muted"
                       >
-                        <img
+                        <FittedCardImage
                           src={heroImg}
                           alt={greeting}
-                          className="w-full max-h-60 object-cover group-hover:scale-102 transition-transform"
+                          className="w-full h-full"
+                          imgClassName="group-hover:scale-102 transition-transform"
+                          useNativeImg
                         />
-                        <span className="absolute bottom-2 right-2 bg-black/65 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <span className="absolute bottom-2 right-2 z-20 bg-black/65 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           <Eye className="h-3 w-3" /> Enlarge
                         </span>
                       </button>
@@ -389,10 +392,12 @@ export function PartnerBulletinBox({
                               onClick={() => setLightboxImage({ url: src, caption: g.caption })}
                               className="group text-left rounded-xl overflow-hidden border bg-background hover:border-primary transition-all"
                             >
-                              <img
+                              <FittedCardImage
                                 src={src}
                                 alt={g.caption || 'Showcase'}
-                                className="w-full h-24 object-cover group-hover:scale-105 transition-transform"
+                                className="w-full h-24"
+                                imgClassName="group-hover:scale-105 transition-transform"
+                                useNativeImg
                               />
                               {g.caption && (
                                 <p className="text-[11px] text-muted-foreground p-1.5 truncate">

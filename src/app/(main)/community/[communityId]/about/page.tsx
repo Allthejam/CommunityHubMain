@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { useParams, useRouter, usePathname } from "next/navigation";
 import { doc, getDoc, collection, query, orderBy } from "firebase/firestore";
@@ -283,9 +284,12 @@ export default function CommunityAboutPage() {
 
                 {aboutData.bannerImage && (
                     <div className="flex justify-center w-full">
-                        <div className="relative w-full max-w-[600px] h-[200px] rounded-2xl overflow-hidden shadow-lg border bg-muted/20">
-                            <Image src={aboutData.bannerImage} alt="Community Banner" fill className="object-cover object-center" priority />
-                        </div>
+                        <FittedCardImage
+                            src={aboutData.bannerImage}
+                            alt="Community Banner"
+                            className="w-full max-w-[600px] aspect-[16/9] sm:h-[240px] rounded-2xl shadow-lg border"
+                            priority
+                        />
                     </div>
                 )}
                 
@@ -497,14 +501,18 @@ export default function CommunityAboutPage() {
                 {(aboutData.imageOne || aboutData.imageTwo) && (
                     <div className="flex flex-wrap justify-center items-center gap-6">
                         {aboutData.imageOne && (
-                            <div className="relative w-full max-w-[600px] h-[200px] rounded-xl overflow-hidden shadow-md border bg-muted/20">
-                                <Image src={aboutData.imageOne} alt="Community Image One" fill className="object-cover object-center" />
-                            </div>
+                            <FittedCardImage
+                                src={aboutData.imageOne}
+                                alt="Community Image One"
+                                className="w-full max-w-[600px] aspect-[16/9] sm:h-[240px] rounded-xl shadow-md border"
+                            />
                         )}
                         {aboutData.imageTwo && (
-                            <div className="relative w-full max-w-[600px] h-[200px] rounded-xl overflow-hidden shadow-md border bg-muted/20">
-                                <Image src={aboutData.imageTwo} alt="Community Image Two" fill className="object-cover object-center" />
-                            </div>
+                            <FittedCardImage
+                                src={aboutData.imageTwo}
+                                alt="Community Image Two"
+                                className="w-full max-w-[600px] aspect-[16/9] sm:h-[240px] rounded-xl shadow-md border"
+                            />
                         )}
                     </div>
                 )}

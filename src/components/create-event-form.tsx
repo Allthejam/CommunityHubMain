@@ -627,7 +627,7 @@ export function CreateEventForm({ event, onSaveSuccess }: { event?: any, onSaveS
                 <FormLabel>Event Image</FormLabel>
                 {image ? (
                     <div className="relative w-48 h-32">
-                        <Image src={image} alt="Event image preview" fill style={{ objectFit: "cover" }} className="rounded-md border" />
+                        <Image src={image} alt="Event image preview" fill unoptimized style={{ objectFit: "contain" }} className="rounded-md border bg-muted" />
                         <Button type="button" variant="destructive" size="icon" className="absolute -top-2 -right-2 h-7 w-7 rounded-full" onClick={() => { setImage(null); form.setValue('image', null); }}><X className="h-4 w-4" /></Button>
                     </div>
                 ) : (

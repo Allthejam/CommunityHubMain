@@ -3,6 +3,29 @@
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
+const OPTIMIZED_REMOTE_HOSTS = new Set([
+  'placehold.co',
+  'images.unsplash.com',
+  'picsum.photos',
+  'i.postimg.cc',
+  'storage.googleapis.com',
+  'firebasestorage.googleapis.com',
+  'i.ytimg.com',
+]);
+
+function shouldUseUnoptimized(src: string): boolean {
+  if (!src) return true;
+  if (src.startsWith('data:') || src.startsWith('blob:')) return true;
+  if (src.startsWith('/')) return false;
+  try {
+    const parsed = new URL(src);
+    if (parsed.protocol !== 'https:') return true;
+    return !OPTIMIZED_REMOTE_HOSTS.has(parsed.hostname);
+  } catch {
+    return true;
+  }
+}
+
 interface FittedCardImageProps {
   src: string;
   alt: string;
@@ -15,7 +38,7 @@ interface FittedCardImageProps {
 
 /**
  * Renders any user-uploaded image fitted cleanly inside its container (`object-contain`)
- * over a soft blurred backdrop of the same image so posters, flyers, and portraits
+ * over a soft blurred backdrop of the same image so posters, flyers, logos, and portraits
  * never get cropped or leave harsh empty bars.
  */
 export function FittedCardImage({
@@ -47,7 +70,7 @@ export function FittedCardImage({
     );
   }
 
-  const isUnoptimized = src.startsWith('data:') || src.startsWith('blob:');
+  const isUnoptimized = shouldUseUnoptimized(src);
 
   return (
     <div className={cn('relative overflow-hidden bg-muted/60', className)}>

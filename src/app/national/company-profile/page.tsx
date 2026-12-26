@@ -30,6 +30,7 @@ import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
 import { BrandGalleryCarousel } from '@/components/brand-gallery-carousel';
@@ -121,7 +122,7 @@ export default function NationalProfileViewPage() {
             {/* Banner */}
             <div className="relative h-48 sm:h-64 w-full bg-muted">
               {cp.bannerUrl ? (
-                <Image src={cp.bannerUrl} alt="Company Banner" fill className="object-cover" priority />
+                <FittedCardImage src={cp.bannerUrl} alt="Company Banner" className="w-full h-full" priority />
               ) : (
                 <div className="w-full h-full bg-gradient-to-r from-primary/20 via-primary/10 to-muted flex items-center justify-center text-muted-foreground text-sm font-medium">
                   No Banner Uploaded
@@ -133,7 +134,7 @@ export default function NationalProfileViewPage() {
             <CardHeader className="relative px-6 sm:px-8 pb-6 pt-0">
               <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-end -mt-16 sm:-mt-20 mb-4">
                 <Avatar className="h-28 w-28 sm:h-36 sm:w-36 border-4 border-background shadow-2xl rounded-2xl bg-card">
-                  <AvatarImage src={cp.logoUrl || profile?.photoURL} className="object-cover" />
+                  <AvatarImage src={cp.logoUrl || profile?.photoURL} className="object-contain p-1" />
                   <AvatarFallback className="rounded-2xl text-2xl font-bold bg-primary text-primary-foreground">
                     {cp.companyName?.charAt(0) || 'C'}
                   </AvatarFallback>

@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { uploadImageAction } from '@/lib/actions/storageActions';
 import { useActiveCommunityId } from '@/hooks/use-active-community-id';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 
 // ─── Star picker ───────────────────────────────────────────────────────────────
 const StarPicker = ({ value, onChange }: { value: number; onChange: (v: number) => void }) => {
@@ -88,9 +89,14 @@ const ReviewCard = ({ entry, onImageClick }: { entry: any; onImageClick?: (url: 
                         className="relative w-full aspect-[16/9] overflow-hidden bg-muted cursor-pointer group"
                         onClick={() => onImageClick?.(entry.imageUrl)}
                     >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={entry.imageUrl} alt="Review photo" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                        <FittedCardImage
+                            src={entry.imageUrl}
+                            alt="Review photo"
+                            className="w-full h-full"
+                            imgClassName="group-hover:scale-105 transition-transform duration-300"
+                            useNativeImg
+                        />
+                        <div className="absolute inset-0 z-20 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
                             <ImageIcon className="text-white opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 drop-shadow-lg" />
                         </div>
                     </div>
@@ -682,7 +688,7 @@ export default function GuestBookPage() {
                                         {imagePreview ? (
                                             <div className="relative rounded-xl overflow-hidden border border-slate-200">
                                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img src={imagePreview} alt="Preview" className="w-full object-cover max-h-48" />
+                                                <img src={imagePreview} alt="Preview" className="w-full object-contain bg-muted max-h-48" />
                                                 <Button
                                                     type="button"
                                                     variant="destructive"

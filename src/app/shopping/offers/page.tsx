@@ -23,6 +23,7 @@ import {
 } from '@/firebase';
 import { doc, collection, query, where, getDocs } from 'firebase/firestore';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import {
@@ -252,7 +253,7 @@ function OffersPageContent() {
                               <Card className="overflow-hidden group cursor-pointer flex flex-col h-full">
                                 <CardHeader className="p-0">
                                     <AspectRatio ratio={1 / 1} className="bg-muted">
-                                        <Image src={product.images?.[0]?.url || 'https://picsum.photos/seed/product/400'} alt={product.name} fill className="object-cover" />
+                                        <FittedCardImage src={product.images?.[0]?.url || 'https://picsum.photos/seed/product/400'} alt={product.name} className="w-full h-full" />
                                     </AspectRatio>
                                 </CardHeader>
                                 <CardContent className="p-2 flex-grow flex flex-col">

@@ -410,7 +410,7 @@ function SurveysPageInner() {
                       <img
                         src={survey.posterImageUrl}
                         alt={survey.title}
-                        className="w-full h-48 object-cover group-hover:scale-[1.02] transition-transform"
+                        className="w-full h-48 object-contain bg-muted/40 group-hover:scale-[1.02] transition-transform"
                       />
                       <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
                         <Printer className="h-3 w-3" /> View / Download Poster

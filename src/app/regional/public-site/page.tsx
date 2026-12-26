@@ -42,7 +42,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 // 3D REVOLVING PHOTO WHEEL COMPONENT
-function Regional3DPhotoWheel({ photos }: { photos: any[] }) {
+function Regional3DPhotoWheel({
+  photos,
+  galleryHref,
+  canManage,
+}: {
+  photos: any[];
+  galleryHref: string;
+  canManage: boolean;
+}) {
   const [rotation, setRotation] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
@@ -69,11 +77,19 @@ function Regional3DPhotoWheel({ photos }: { photos: any[] }) {
                 <CardDescription className="text-xs">Authority photo showcase</CardDescription>
               </div>
             </div>
-            <Button asChild size="sm" variant="outline" className="text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-100">
-              <Link href="/regional/public-site/photos">
-                <Camera className="mr-1.5 h-3.5 w-3.5" /> Upload Photos
-              </Link>
-            </Button>
+            {canManage ? (
+              <Button asChild size="sm" variant="outline" className="text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-100">
+                <Link href={galleryHref}>
+                  <Camera className="mr-1.5 h-3.5 w-3.5" /> Upload Photos
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="outline" className="text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-100">
+                <Link href={galleryHref}>
+                  Gallery
+                </Link>
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent className="p-6 text-center space-y-3">
@@ -83,14 +99,18 @@ function Regional3DPhotoWheel({ photos }: { photos: any[] }) {
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-foreground">No Showcase Photos Uploaded Yet</h4>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-              Upload photos in your Public Site Photos dropdown to activate the 3D revolving photo showcase.
+              {canManage
+                ? 'Upload photos in your Public Site Photos dropdown to activate the 3D revolving photo showcase.'
+                : 'This regional authority has not uploaded showcase photos yet.'}
             </p>
           </div>
-          <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
-            <Link href="/regional/public-site/photos">
-              Manage Authority Photos
-            </Link>
-          </Button>
+          {canManage && (
+            <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
+              <Link href={galleryHref}>
+                Manage Authority Photos
+              </Link>
+            </Button>
+          )}
         </CardContent>
       </Card>
     );
@@ -136,7 +156,7 @@ function Regional3DPhotoWheel({ photos }: { photos: any[] }) {
               </Button>
             )}
             <Button asChild size="sm" variant="secondary" className="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">
-              <Link href="/regional/public-site/photos">
+              <Link href={galleryHref}>
                 Gallery
               </Link>
             </Button>
@@ -174,10 +194,16 @@ function Regional3DPhotoWheel({ photos }: { photos: any[] }) {
                 >
                   <img
                     src={item.imageUrl}
-                    alt={item.altText || item.name}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-40 pointer-events-none select-none"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity p-2 flex flex-col justify-end">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.altText || item.name}
+                    className="relative z-10 w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 z-20 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity p-2 flex flex-col justify-end">
                     <p className="text-[11px] font-bold text-white line-clamp-1 group-hover:text-emerald-300 transition-colors">
                       {item.name}
                     </p>
@@ -310,20 +336,28 @@ function RegionalPublicSiteContent() {
   const searchParams = useSearchParams();
   const authorityParam = searchParams.get('authority');
 
+  const currentUserRef = useMemoFirebase(() => (user && db ? doc(db, 'users', user.uid) : null), [user, db]);
+  const { data: currentUserProfile } = useDoc(currentUserRef);
+  const isCurrentUserRegional = Boolean(
+    currentUserProfile?.accountType === 'regional' ||
+    currentUserProfile?.role === 'regional' ||
+    currentUserProfile?.permissions?.isRegionalNetwork
+  );
+
   // Fallback query for regional authority user if not logged in or authorityParam not provided
   const fallbackQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return query(collection(db, 'users'), where('accountType', '==', 'regional'));
+    return query(collection(db, 'users'), where('permissions.isRegionalNetwork', '==', true));
   }, [db]);
 
   const { data: fallbackUsers } = useCollection(fallbackQuery);
 
   const targetUid = useMemo(() => {
     if (authorityParam) return authorityParam;
-    if (user?.uid) return user.uid;
+    if (user?.uid && isCurrentUserRegional) return user.uid;
     if (fallbackUsers && fallbackUsers.length > 0) return fallbackUsers[0].id || fallbackUsers[0].docId;
     return null;
-  }, [authorityParam, user, fallbackUsers]);
+  }, [authorityParam, user, isCurrentUserRegional, fallbackUsers]);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!targetUid || !db) return null;
@@ -477,9 +511,16 @@ function RegionalPublicSiteContent() {
   const isOwner = Boolean(
     user && 
     targetUid && 
-    user.uid === targetUid && 
-    (userProfile?.accountType === 'regional' || userProfile?.role === 'regional' || userProfile?.permissions?.isRegionalNetwork)
+    ((user.uid === targetUid && 
+      (userProfile?.accountType === 'regional' || userProfile?.role === 'regional' || userProfile?.permissions?.isRegionalNetwork)) ||
+     currentUserProfile?.role === 'admin' ||
+     currentUserProfile?.isAdmin === true ||
+     currentUserProfile?.permissions?.isAdmin === true)
   );
+
+  const galleryHref = targetUid
+    ? `/regional/public-site/photos?authority=${encodeURIComponent(targetUid)}`
+    : '/regional/public-site/photos';
 
   return (
     <div className="container mx-auto max-w-7xl py-8 px-4 space-y-8">
@@ -645,7 +686,7 @@ function RegionalPublicSiteContent() {
                 </div>
                 {isOwner && (
                   <Button asChild size="sm" variant="outline" className="text-xs bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20">
-                    <Link href="/regional/public-site/photos">
+                    <Link href={galleryHref}>
                       <Camera className="mr-1.5 h-3.5 w-3.5" /> Manage Gallery
                     </Link>
                   </Button>
@@ -653,7 +694,7 @@ function RegionalPublicSiteContent() {
               </div>
             </CardHeader>
             <CardContent className="p-4">
-              <Regional3DPhotoWheel photos={regionalPhotos} />
+              <Regional3DPhotoWheel photos={regionalPhotos} galleryHref={galleryHref} canManage={isOwner} />
             </CardContent>
           </Card>
         </div>

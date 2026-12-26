@@ -583,7 +583,7 @@ export default function BroadcastDashboard() {
                 <div className="grid gap-4 py-4">
                     {viewingAnnouncement.image && (
                         <div className="relative w-full aspect-video rounded-md overflow-hidden">
-                            <Image src={viewingAnnouncement.image} alt="Announcement Image" layout="fill" objectFit="cover" />
+                            <Image src={viewingAnnouncement.image} alt="Announcement Image" layout="fill" objectFit="contain" />
                         </div>
                     )}
                     <div className="space-y-1">

@@ -13,6 +13,7 @@ import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
 import { Minus, Plus, Trash2, ShoppingCart, Package } from 'lucide-react';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Input } from './ui/input';
 import { useCart } from '@/contexts/cart-context';
 import Link from 'next/link';
@@ -39,7 +40,7 @@ export function Cart() {
                 <div key={item.id} className="flex items-start gap-4">
                   <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-md border bg-secondary">
                     {item.image ? (
-                        <Image src={item.image} alt={item.name} fill className="object-cover" />
+                        <FittedCardImage src={item.image} alt={item.name} className="w-full h-full" />
                     ) : (
                         <div className="flex h-full w-full items-center justify-center">
                             <Package className="h-8 w-8 text-muted-foreground" />

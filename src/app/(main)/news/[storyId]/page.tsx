@@ -3,6 +3,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { doc } from "firebase/firestore";
@@ -96,16 +97,12 @@ export default function NewsArticlePage() {
                     </header>
                     
                     {story.image && (
-                         <div className="relative w-full max-w-[600px] mx-auto aspect-video rounded-lg overflow-hidden mb-8 flex justify-center bg-transparent">
-                            <Image
-                                src={story.image}
-                                alt={story.title}
-                                width={600}
-                                height={400}
-                                className="object-contain"
-                                priority
-                            />
-                        </div>
+                        <FittedCardImage
+                            src={story.image}
+                            alt={story.title}
+                            className="w-full max-w-2xl mx-auto aspect-video rounded-xl mb-8 border shadow-sm"
+                            priority
+                        />
                     )}
                     <Card>
                         <CardContent className="p-6">

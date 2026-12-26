@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
@@ -467,11 +468,10 @@ export function PublicBusinessProfileView({ business: initialBusiness }: { busin
       <div className="relative w-full bg-muted/40 border-b">
         <div className="h-48 sm:h-64 md:h-80 w-full relative overflow-hidden bg-gradient-to-r from-emerald-800/20 via-teal-800/20 to-slate-800/30">
           {business.bannerImage ? (
-            <Image
+            <FittedCardImage
               src={business.bannerImage}
               alt={imageAltDescription}
-              fill
-              className={`object-cover ${!business.isLive ? 'grayscale-[35%]' : ''}`}
+              className={`w-full h-full ${!business.isLive ? 'grayscale-[35%]' : ''}`}
               priority
             />
           ) : (
@@ -479,7 +479,7 @@ export function PublicBusinessProfileView({ business: initialBusiness }: { busin
               <Building2 className="h-20 w-20" />
             </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/40 to-transparent" />
+          <div className="absolute inset-0 z-20 bg-gradient-to-t from-background/90 via-background/30 to-transparent pointer-events-none" />
         </div>
 
         {/* Business Title & Details Box */}
@@ -489,11 +489,11 @@ export function PublicBusinessProfileView({ business: initialBusiness }: { busin
               {/* Logo Avatar */}
               <div className="h-28 w-28 sm:h-32 sm:w-32 rounded-2xl bg-card border-4 border-background shadow-xl overflow-hidden relative flex items-center justify-center shrink-0">
                 {business.logoImage ? (
-                  <Image
+                  <FittedCardImage
                     src={business.logoImage}
                     alt={`${business.businessName} logo - ${business.businessCategory} in ${business.primaryCommunityName || business.city || 'Local Community'}, UK`}
-                    fill
-                    className={`object-cover ${!business.isLive ? 'grayscale-[30%]' : ''}`}
+                    className={`w-full h-full ${!business.isLive ? 'grayscale-[30%]' : ''}`}
+                    imgClassName="p-1"
                     priority
                   />
                 ) : (
@@ -760,14 +760,11 @@ export function PublicBusinessProfileView({ business: initialBusiness }: { busin
                     <Card key={block.id || idx} className="overflow-hidden border shadow-sm">
                       <div className={`grid ${block.image ? 'md:grid-cols-2' : 'grid-cols-1'} gap-4 p-5 items-center`}>
                         {block.image && (
-                          <div className="relative h-48 sm:h-56 w-full rounded-lg overflow-hidden border">
-                            <Image
-                              src={block.image}
-                              alt={`${business.businessName} feature photo ${idx + 1}`}
-                              fill
-                              className="object-cover"
-                            />
-                          </div>
+                          <FittedCardImage
+                            src={block.image}
+                            alt={`${business.businessName} feature photo ${idx + 1}`}
+                            className="h-48 sm:h-56 w-full rounded-lg border"
+                          />
                         )}
                         <div
                           className="prose dark:prose-invert max-w-none text-sm text-muted-foreground leading-relaxed"

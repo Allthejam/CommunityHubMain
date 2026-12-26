@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -73,9 +74,11 @@ export function BrandGalleryCarousel({ images }: { images: GalleryImage[] }) {
   if (images.length === 1) {
     return (
       <div className="flex justify-center p-4">
-        <div className="relative aspect-video w-full max-w-2xl rounded-2xl overflow-hidden shadow-xl border-2 border-primary/20">
-          <Image src={images[0].url} alt={images[0].title || "Gallery"} fill className="object-cover" />
-        </div>
+        <FittedCardImage
+          src={images[0].url}
+          alt={images[0].title || "Gallery"}
+          className="aspect-video w-full max-w-2xl rounded-2xl shadow-xl border-2 border-primary/20"
+        />
       </div>
     );
   }
@@ -140,12 +143,10 @@ export function BrandGalleryCarousel({ images }: { images: GalleryImage[] }) {
                 "relative aspect-video w-[280px] sm:w-[480px] md:w-[600px] rounded-2xl overflow-hidden shadow-2xl transition-all duration-500 border-2",
                 isActive ? "border-primary ring-4 ring-primary/20 shadow-primary/20" : "border-border/60 hover:border-primary/50"
               )}>
-                <Image
+                <FittedCardImage
                   src={img.url}
                   alt={img.title || `Brand Slide ${index + 1}`}
-                  fill
-                  className="object-cover"
-                  sizes="(max-width: 768px) 100vw, 600px"
+                  className="w-full h-full"
                   priority={isActive}
                 />
                 

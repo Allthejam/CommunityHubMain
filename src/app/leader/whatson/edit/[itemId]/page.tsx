@@ -473,7 +473,7 @@ export default function EditWhatsonItemPage() {
                             <Label>Image</Label>
                             {image ? (
                                 <div className="relative w-48 h-32">
-                                    <Image src={image} alt="Preview" fill style={{objectFit:"cover"}} className="rounded-md" />
+                                    <Image src={image} alt="Preview" fill unoptimized style={{objectFit:"contain"}} className="rounded-md bg-muted" />
                                     <Button type="button" variant="destructive" size="icon" className="absolute -top-2 -right-2 h-7 w-7 rounded-full" onClick={() => setImage(null)}><X className="h-4 w-4" /></Button>
                                 </div>
                             ) : (

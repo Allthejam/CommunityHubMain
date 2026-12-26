@@ -469,7 +469,7 @@ function ReportIssueContent() {
                                         : (communityReport.image ? [communityReport.image] : [])
                                     ).map((imgUrl, idx) => (
                                         <div key={idx} className="relative w-28 h-28 rounded-md overflow-hidden border bg-muted shadow-sm group">
-                                            <Image src={imgUrl} alt={`Attached issue photo ${idx + 1}`} fill style={{objectFit:"cover"}} />
+                                            <Image src={imgUrl} alt={`Attached issue photo ${idx + 1}`} fill unoptimized style={{objectFit:"contain"}} />
                                             <Button 
                                                 type="button" 
                                                 variant="destructive" 
@@ -598,7 +598,7 @@ function ReportIssueContent() {
                                         : (platformReport.image ? [platformReport.image] : [])
                                     ).map((imgUrl, idx) => (
                                         <div key={idx} className="relative w-28 h-28 rounded-md overflow-hidden border bg-muted shadow-sm group">
-                                            <Image src={imgUrl} alt={`Attached issue photo ${idx + 1}`} fill style={{objectFit:"cover"}} />
+                                            <Image src={imgUrl} alt={`Attached issue photo ${idx + 1}`} fill unoptimized style={{objectFit:"contain"}} />
                                             <Button 
                                                 type="button" 
                                                 variant="destructive" 

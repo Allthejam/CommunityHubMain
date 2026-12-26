@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from './ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Badge } from './ui/badge';
 import { ArrowRight, Calendar, Clock, User, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -50,15 +51,12 @@ const EventDialogContent = ({ event }: { event: CommunityEvent }) => {
     <>
         <DialogHeader className="p-6 pb-2">
             {event.image && (
-                <div className="relative w-full aspect-video rounded-lg overflow-hidden mb-4">
-                    <Image
-                        src={event.image}
-                        alt={event.title}
-                        fill
-                        className="object-cover"
-                        data-ai-hint={event.dataAiHint || "event image"}
-                    />
-                </div>
+                <FittedCardImage
+                    src={event.image}
+                    alt={event.title}
+                    className="w-full aspect-video rounded-lg mb-4"
+                    dataAiHint={event.dataAiHint || "event image"}
+                />
             )}
             <Badge variant="secondary" className="mb-2 w-fit">{event.category}</Badge>
             <DialogTitle className="text-2xl">{event.title}</DialogTitle>

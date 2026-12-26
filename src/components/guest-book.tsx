@@ -376,7 +376,7 @@ export function GuestBook({ communityId }: { communityId: string | null }) {
                                             {imagePreview ? (
                                                 <div className="relative rounded-lg overflow-hidden border">
                                                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img src={imagePreview} alt="Preview" className="w-full object-cover max-h-40" />
+                                                    <img src={imagePreview} alt="Preview" className="w-full object-contain bg-muted max-h-40" />
                                                     <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7 rounded-full" onClick={clearImage}>
                                                         <X className="h-4 w-4" />
                                                     </Button>

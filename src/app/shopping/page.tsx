@@ -26,6 +26,7 @@ import { Dialog, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import NextImage from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { mockProducts } from '@/lib/mock-data';
 import { ProductDialogContent } from '@/components/product-dialog-content';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
@@ -99,7 +100,7 @@ const ProductCard = ({ product, business }: { product: any, business: Business |
                     <div className='flex-grow flex flex-col'>
                         <CardHeader className="p-0">
                             <AspectRatio ratio={1 / 1} className="bg-muted">
-                                <NextImage src={product.images?.[0]?.url || 'https://picsum.photos/seed/product/400'} alt={product.name} fill className="object-cover" />
+                                <FittedCardImage src={product.images?.[0]?.url || 'https://picsum.photos/seed/product/400'} alt={product.name} className="w-full h-full" />
                             </AspectRatio>
                         </CardHeader>
                         <CardContent className="p-2 flex-grow flex flex-col">

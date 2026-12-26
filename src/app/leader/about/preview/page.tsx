@@ -103,7 +103,7 @@ const PreviewPageContent = () => {
                 {aboutData.bannerImage && (
                     <figure>
                         <div className="relative w-full h-80 rounded-lg overflow-hidden shadow-lg border">
-                            <Image src={aboutData.bannerImage} alt={aboutData.bannerImageDescription || "Community Banner"} fill className="object-cover" />
+                            <Image src={aboutData.bannerImage} alt={aboutData.bannerImageDescription || "Community Banner"} fill unoptimized className="object-contain bg-muted" />
                         </div>
                     </figure>
                 )}

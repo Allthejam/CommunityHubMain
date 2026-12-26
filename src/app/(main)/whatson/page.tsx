@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -107,9 +108,11 @@ const WhatsonDialogContent = ({ item }: { item: WhatsonItem }) => {
         <ScrollArea className="max-h-[60vh] px-6">
           <div className="space-y-4 pr-1 pb-4">
             {item.image && (
-              <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                <Image src={item.image} alt={item.title} fill className="object-cover" />
-              </div>
+              <FittedCardImage
+                src={item.image}
+                alt={item.title}
+                className="w-full aspect-video rounded-md"
+              />
             )}
             <div
               className="text-sm text-muted-foreground prose dark:prose-invert max-w-none"
@@ -212,15 +215,12 @@ const WhatsonRow = ({ item }: { item: WhatsonItem }) => (
   <Dialog>
     <DialogTrigger asChild>
       <Card className="flex items-center p-4 cursor-pointer hover:shadow-md transition-shadow">
-        <div className="relative h-16 w-16 flex-shrink-0 mr-4 rounded-md overflow-hidden bg-muted">
-          <Image
-            src={item.image || 'https://picsum.photos/seed/whatson-list/400'}
-            alt={item.title}
-            fill
-            className="object-cover"
-            data-ai-hint={item.dataAiHint || "local attraction"}
-          />
-        </div>
+        <FittedCardImage
+          src={item.image || 'https://picsum.photos/seed/whatson-list/400'}
+          alt={item.title}
+          className="h-16 w-16 flex-shrink-0 mr-4 rounded-md"
+          dataAiHint={item.dataAiHint || "local attraction"}
+        />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <Badge variant="outline" className="text-[11px] font-medium">
@@ -474,14 +474,13 @@ function WhatsonContent() {
                   <Card className="flex flex-col overflow-hidden cursor-pointer hover:shadow-lg transition-shadow">
                     <CardHeader className="p-0">
                       <div className="relative w-full aspect-square bg-muted">
-                        <Image
+                        <FittedCardImage
                           src={item.image || 'https://picsum.photos/seed/whatson/600/400'}
                           alt={item.title}
-                          fill
-                          className="object-cover"
-                          data-ai-hint={item.dataAiHint || "local attraction"}
+                          className="w-full h-full"
+                          dataAiHint={item.dataAiHint || "local attraction"}
                         />
-                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+                        <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 flex-wrap">
                           <Badge variant="secondary" className="text-[10px] font-bold backdrop-blur-md bg-background/85 shadow-xs">
                             {item.category}
                           </Badge>

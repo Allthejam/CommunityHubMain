@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { doc } from "firebase/firestore";
@@ -167,15 +168,12 @@ export default function WhatsonDetailPage() {
 
       {/* Hero Image */}
       {item.image && (
-        <div className="relative w-full aspect-video md:aspect-[21/9] rounded-2xl overflow-hidden shadow-md bg-muted border">
-          <Image
-            src={item.image}
-            alt={item.title}
-            fill
-            className="object-cover"
-            priority
-          />
-        </div>
+        <FittedCardImage
+          src={item.image}
+          alt={item.title}
+          className="w-full aspect-video md:aspect-[21/9] rounded-2xl shadow-md border"
+          priority
+        />
       )}
 
       {/* Main Content & Sidebar Grid */}

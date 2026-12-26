@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from './ui/card';
 import { mockProducts } from '@/lib/mock-data';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Button } from './ui/button';
 import Link from 'next/link';
 import { ArrowRight, Loader2, Tag } from 'lucide-react';
@@ -163,15 +164,15 @@ export function SpecialOffersFeed() {
               <Card className="overflow-hidden group h-full flex flex-col">
                 <div className="relative aspect-square w-full">
                   {product.images && product.images.length > 0 && (
-                    <Image
+                    <FittedCardImage
                       src={product.images[0].url}
                       alt={product.name}
-                      fill
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
-                      data-ai-hint="product photo"
+                      className="w-full h-full"
+                      imgClassName="transition-transform duration-300 group-hover:scale-105"
+                      dataAiHint="product photo"
                     />
                   )}
-                  <Badge variant="destructive" className="absolute top-2 left-2">SALE</Badge>
+                  <Badge variant="destructive" className="absolute top-2 left-2 z-20">SALE</Badge>
                 </div>
                 <div className="p-2 flex-grow flex flex-col">
                   <h3 className="font-semibold text-sm truncate flex-grow">{product.name}</h3>

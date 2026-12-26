@@ -21,6 +21,7 @@ import { Separator } from '@/components/ui/separator';
 import { format } from 'date-fns';
 import Link from 'next/link';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -170,7 +171,7 @@ export default function NationalAdvertsPage() {
                           <TableCell onClick={(e) => e.stopPropagation()}>
                             <div className="relative h-14 w-20 rounded-lg overflow-hidden bg-muted border">
                               {ad.image ? (
-                                <Image src={ad.image} alt={ad.headline || ad.title || "Ad"} fill className="object-cover" />
+                                <FittedCardImage src={ad.image} alt={ad.headline || ad.title || "Ad"} className="w-full h-full" />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-[9px] uppercase font-bold text-muted-foreground">
                                   No Asset
@@ -276,9 +277,11 @@ export default function NationalAdvertsPage() {
           <ScrollArea className="flex-1 p-6">
             <div className="space-y-6">
               {previewAdvert?.image && (
-                <div className="relative aspect-video w-full rounded-xl overflow-hidden border bg-muted shadow-sm">
-                  <Image src={previewAdvert.image} alt="Preview" fill className="object-cover" />
-                </div>
+                <FittedCardImage
+                  src={previewAdvert.image}
+                  alt="Preview"
+                  className="aspect-video w-full rounded-xl border shadow-sm"
+                />
               )}
 
               <div className="space-y-2">

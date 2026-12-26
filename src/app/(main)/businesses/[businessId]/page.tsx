@@ -3,6 +3,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { doc, getDocs, collection, query, where, documentId, orderBy } from "firebase/firestore";
@@ -217,11 +218,11 @@ const AdvertCard = ({ advert }: { advert: Advert }) => (
                 <CardHeader className="p-0">
                     <div className="relative w-full aspect-video bg-muted">
                         {advert.image && (
-                            <Image
+                            <FittedCardImage
                                 src={advert.image}
                                 alt={advert.title}
-                                fill
-                                className="object-cover transition-transform duration-300 group-hover:scale-105"
+                                className="w-full h-full"
+                                imgClassName="transition-transform duration-300 group-hover:scale-105"
                             />
                         )}
                     </div>
@@ -246,9 +247,14 @@ const AdvertCard = ({ advert }: { advert: Advert }) => (
             </DialogHeader>
             <ScrollArea className="max-h-[60vh] pr-6">
                 <div className="py-4 space-y-4">
-                     <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                        <Image src={advert.image || ''} alt={advert.title} fill className="object-contain p-4" />
-                    </div>
+                    {advert.image && (
+                        <FittedCardImage
+                            src={advert.image}
+                            alt={advert.title}
+                            className="w-full aspect-video rounded-md"
+                            imgClassName="p-2"
+                        />
+                    )}
                     <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: advert.fullDescription || advert.description || advert.shortDescription || '' }} />
                 </div>
             </ScrollArea>
@@ -325,9 +331,7 @@ const EventCard = ({ event }: { event: CommunityEvent }) => (
     <Link href={`/events/${event.id}`}>
         <Card className="overflow-hidden group cursor-pointer flex flex-col h-full hover:shadow-lg transition-shadow">
             {event.image && (
-                <div className="relative aspect-video w-full">
-                    <Image src={event.image} alt={event.title} fill className="object-cover" />
-                </div>
+                <FittedCardImage src={event.image} alt={event.title} className="aspect-video w-full" />
             )}
             <CardHeader>
                 <CardTitle className="text-base truncate">{event.title}</CardTitle>
@@ -784,7 +788,7 @@ export default function BusinessProfilePage() {
                 {/* Clean Unobstructed Banner Image */}
                 <div className="w-full h-48 md:h-64 relative bg-muted">
                     {profile.bannerImage ? (
-                        <Image src={profile.bannerImage} alt={`${name} banner`} width={1200} height={300} className="w-full h-full object-cover" priority />
+                        <FittedCardImage src={profile.bannerImage} alt={`${name} banner`} className="w-full h-full" priority />
                     ) : <div className="h-full w-full bg-gradient-to-r from-purple-100 to-indigo-100" />}
                 </div>
 
@@ -830,14 +834,12 @@ export default function BusinessProfilePage() {
                                                 {gallery.map((image, index) => (
                                                     <Dialog key={image.id}>
                                                         <DialogTrigger asChild>
-                                                            <div className="relative aspect-square rounded-lg overflow-hidden cursor-pointer group">
-                                                                <Image
-                                                                    src={image.url}
-                                                                    alt={image.description || `Gallery image ${index + 1}`}
-                                                                    fill
-                                                                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                                                                />
-                                                            </div>
+                                                            <FittedCardImage
+                                                                src={image.url}
+                                                                alt={image.description || `Gallery image ${index + 1}`}
+                                                                className="aspect-square rounded-lg cursor-pointer group"
+                                                                imgClassName="transition-transform duration-300 group-hover:scale-105"
+                                                            />
                                                         </DialogTrigger>
                                                         <DialogContent className="max-w-3xl">
                                                             <DialogHeader>
@@ -872,9 +874,11 @@ export default function BusinessProfilePage() {
                                         const isReversed = index % 2 !== 0;
                                         const textContent = <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: block.text }} />;
                                         const imageContent = block.image && (
-                                            <div className="relative aspect-video rounded-lg overflow-hidden">
-                                                <Image src={block.image} alt={`Content image ${index + 1}`} fill className="object-cover" />
-                                            </div>
+                                            <FittedCardImage
+                                                src={block.image}
+                                                alt={`Content image ${index + 1}`}
+                                                className="aspect-video rounded-lg"
+                                            />
                                         );
 
                                         return (
@@ -1224,11 +1228,10 @@ function CourierGalleryCarousel({ images }: { images: Array<{ id: string; url: s
                       : 'w-36 sm:w-48 md:w-60 aspect-video scale-90 z-10 opacity-60 hover:opacity-90 shadow-md grayscale-[20%]'
                   }`}
                 >
-                  <Image
+                  <FittedCardImage
                     src={img.url}
                     alt={img.description || 'Courier Gallery Photo'}
-                    fill
-                    className="object-cover"
+                    className="w-full h-full"
                   />
                   {isCenter && (
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3 text-white">

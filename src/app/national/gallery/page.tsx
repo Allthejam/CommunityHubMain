@@ -9,6 +9,7 @@ import { collection, query, orderBy } from 'firebase/firestore';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -155,9 +156,12 @@ export default function NationalGalleryPage() {
         {images && images.length > 0 ? (
           images.map((img: any) => (
             <Card key={img.id} className="overflow-hidden group border shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
-              <div className="relative aspect-square w-full bg-muted">
-                <Image src={img.url} alt={img.title || "Gallery Item"} fill className="object-cover transition-transform group-hover:scale-105" />
-              </div>
+              <FittedCardImage
+                src={img.url}
+                alt={img.title || "Gallery Item"}
+                className="aspect-square w-full"
+                imgClassName="transition-transform group-hover:scale-105"
+              />
               <CardContent className="p-3 space-y-1">
                 <p className="font-bold text-xs truncate">{img.title || 'Untitled Asset'}</p>
                 <p className="text-[11px] text-muted-foreground line-clamp-1">{img.description || 'No caption'}</p>

@@ -4,6 +4,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -44,15 +45,12 @@ const EventCard = ({ event }: { event: CommunityEvent }) => {
   return (
     <Card className="flex flex-col overflow-hidden">
         <CardHeader className="p-0">
-            <div className="relative w-full aspect-square bg-muted">
-                <Image
+            <FittedCardImage
                 src={event.image || "https://picsum.photos/seed/event-live/600/400"}
                 alt={event.title}
-                fill
-                className="object-cover"
-                data-ai-hint={event.dataAiHint || "community event"}
-                />
-            </div>
+                className="w-full aspect-square"
+                dataAiHint={event.dataAiHint || "community event"}
+            />
         </CardHeader>
         <CardContent className="p-4 flex-grow">
             <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
@@ -89,15 +87,12 @@ const EventRow = ({ event }: { event: CommunityEvent }) => {
 
   return (
      <Card className="flex items-center p-4">
-        <div className="relative h-16 w-16 flex-shrink-0 mr-4 rounded-md overflow-hidden">
-             <Image
-                src={event.image || "https://picsum.photos/seed/event-live/600/400"}
-                alt={event.title}
-                fill
-                className="object-cover"
-                data-ai-hint={event.dataAiHint || "community event"}
-            />
-        </div>
+        <FittedCardImage
+            src={event.image || "https://picsum.photos/seed/event-live/600/400"}
+            alt={event.title}
+            className="h-16 w-16 flex-shrink-0 mr-4 rounded-md"
+            dataAiHint={event.dataAiHint || "community event"}
+        />
         <div className="flex-1">
             <div className="flex items-center gap-1.5 mb-1 flex-wrap">
               <Badge variant="secondary" className="text-xs">{event.category}</Badge>
@@ -276,12 +271,11 @@ export default function EventsPage() {
                         </AlertDescription>
                     </div>
                      <div className="h-48 md:h-full w-full relative">
-                        <Image
+                        <FittedCardImage
                             src="https://images.unsplash.com/photo-1511795408833-2a1367206173?q=80&w=2070&auto=format&fit=crop"
                             alt="Placeholder image of a community event"
-                            fill
-                            className="object-cover"
-                            data-ai-hint="community event"
+                            className="w-full h-full"
+                            dataAiHint="community event"
                         />
                     </div>
                 </div>

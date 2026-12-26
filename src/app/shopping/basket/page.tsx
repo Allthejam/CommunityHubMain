@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Input } from '@/components/ui/input';
 
 function BasketPageContent() {
@@ -77,7 +78,7 @@ function BasketPageContent() {
                         <div key={item.id} className="flex items-start gap-4 border-b pb-4 last:border-b-0">
                              <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-md border bg-secondary">
                                 {item.image ? (
-                                    <Image src={item.image} alt={item.name} fill className="object-cover" />
+                                    <FittedCardImage src={item.image} alt={item.name} className="w-full h-full" />
                                 ) : (
                                     <div className="flex h-full w-full items-center justify-center">
                                         <Package className="h-8 w-8 text-muted-foreground" />

@@ -7,6 +7,7 @@ import { doc, collection, query, where, limit } from 'firebase/firestore';
 import { Loader2, ArrowLeft, Store, Lock } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Button } from '@/components/ui/button';
 import { useCart } from '@/contexts/cart-context';
 import { useToast } from '@/hooks/use-toast';
@@ -71,7 +72,7 @@ const ProductCard = ({ product, business }: { product: any, business: Business |
                     <div className='flex-grow flex flex-col'>
                         <CardHeader className="p-0">
                             <AspectRatio ratio={1 / 1} className="bg-muted">
-                                <Image src={product.images?.[0]?.url || 'https://picsum.photos/seed/product/400'} alt={product.name} fill className="object-cover" />
+                                <FittedCardImage src={product.images?.[0]?.url || 'https://picsum.photos/seed/product/400'} alt={product.name} className="w-full h-full" />
                             </AspectRatio>
                         </CardHeader>
                         <CardContent className="p-2 flex-grow flex flex-col">
@@ -225,9 +226,9 @@ function StorefrontPageContent() {
                  <div className="relative">
                     <div className="relative h-48 md:h-64 w-full bg-muted">
                         {business.bannerImage && (
-                            <Image src={business.bannerImage} alt={`${business.businessName} banner`} fill className="object-cover" />
+                            <FittedCardImage src={business.bannerImage} alt={`${business.businessName} banner`} className="w-full h-full" />
                         )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                        <div className="absolute inset-0 z-20 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
                     </div>
                     <div className="absolute bottom-0 left-0 p-6 flex items-end gap-4">
                         <div className="relative w-24 h-24 md:w-32 md:h-32 rounded-lg border-4 border-background overflow-hidden -mb-12 md:-mb-16 bg-card shadow-lg">

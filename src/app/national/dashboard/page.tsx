@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from "@/firebase";
 import { doc, collection, query, where } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -193,7 +194,7 @@ export default function NationalDashboardPage() {
                         <div key={ad.id} className="flex items-center gap-4 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                             <div className="relative h-12 w-16 flex-shrink-0 bg-muted rounded overflow-hidden border">
                                 {ad.image ? (
-                                    <Image src={ad.image} alt={ad.title || ad.headline || ""} fill className="object-cover" />
+                                    <FittedCardImage src={ad.image} alt={ad.title || ad.headline || ""} className="w-full h-full" />
                                 ) : (
                                     <div className="flex items-center justify-center h-full text-[8px] uppercase text-muted-foreground">No Image</div>
                                 )}

@@ -712,7 +712,7 @@ export function ProductForm({ businessId, product, onSave }: ProductFormProps) {
                         {images.map((image, index) => (
                             <div key={index} className="space-y-2">
                                 <div className="relative aspect-square">
-                                    {image.url && <Image src={image.url} alt={`Preview ${index}`} fill className="rounded-md object-cover border"/>}
+                                    {image.url && <Image src={image.url} alt={`Preview ${index}`} fill unoptimized={image.url.startsWith('data:')} className="rounded-md object-contain bg-muted border"/>}
                                     <Button type="button" size="icon" variant="destructive" className="absolute -top-2 -right-2 h-6 w-6" onClick={() => removeImage(index)}>
                                         <Trash2 className="h-3 w-3" />
                                     </Button>

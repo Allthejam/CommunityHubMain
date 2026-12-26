@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from './ui/card';
 import { mockPartners } from '@/lib/mock-data';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Button } from './ui/button';
 import Link from 'next/link';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from './ui/dialog';
@@ -187,14 +188,11 @@ export function ValuedPartners({ layout = 'fade' }: { layout?: 'fade' | 'carouse
                                             <div className="block group w-full flex-shrink-0 cursor-pointer p-4 border rounded-lg hover:shadow-md h-full">
                                                 <div className="flex flex-col items-center text-center gap-2 h-full justify-between">
                                                     {partner.image && (
-                                                        <div className="relative h-16 w-32">
-                                                            <Image
-                                                                src={partner.image}
-                                                                alt={partner.headline}
-                                                                fill
-                                                                className="object-contain"
-                                                            />
-                                                        </div>
+                                                        <FittedCardImage
+                                                            src={partner.image}
+                                                            alt={partner.headline}
+                                                            className="h-16 w-32 rounded"
+                                                        />
                                                     )}
                                                     <p className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors truncate w-full">{partner.headline}</p>
                                                 </div>
@@ -206,9 +204,14 @@ export function ValuedPartners({ layout = 'fade' }: { layout?: 'fade' | 'carouse
                                             </DialogHeader>
                                             <ScrollArea className="max-h-[60vh] pr-6">
                                                 <div className="py-4 space-y-4">
-                                                    <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                                                        <Image src={partner.image} alt={partner.headline} fill className="object-contain p-4" />
-                                                    </div>
+                                                    {partner.image && (
+                                                        <FittedCardImage
+                                                            src={partner.image}
+                                                            alt={partner.headline}
+                                                            className="w-full aspect-video rounded-md"
+                                                            imgClassName="p-2"
+                                                        />
+                                                    )}
                                                     <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: partner.fullDescription || partner.description }} />
                                                 </div>
                                             </ScrollArea>
@@ -270,14 +273,11 @@ export function ValuedPartners({ layout = 'fade' }: { layout?: 'fade' | 'carouse
                                 <div className="block group w-full flex-shrink-0 cursor-pointer p-4">
                                     <div className="flex flex-col items-center text-center gap-2">
                                         {partner.image && (
-                                            <div className="relative h-16 w-32">
-                                                <Image
-                                                    src={partner.image}
-                                                    alt={partner.headline}
-                                                    fill
-                                                    className="object-contain"
-                                                />
-                                            </div>
+                                            <FittedCardImage
+                                                src={partner.image}
+                                                alt={partner.headline}
+                                                className="h-16 w-32 rounded"
+                                            />
                                         )}
                                         <p className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors truncate w-full">{partner.headline}</p>
                                     </div>
@@ -290,9 +290,14 @@ export function ValuedPartners({ layout = 'fade' }: { layout?: 'fade' | 'carouse
                             </DialogHeader>
                             <ScrollArea className="max-h-[60vh] pr-6">
                                 <div className="py-4 space-y-4">
-                                     <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                                        <Image src={partner.image} alt={partner.headline} fill className="object-contain p-4" />
-                                    </div>
+                                    {partner.image && (
+                                        <FittedCardImage
+                                            src={partner.image}
+                                            alt={partner.headline}
+                                            className="w-full aspect-video rounded-md"
+                                            imgClassName="p-2"
+                                        />
+                                    )}
                                     <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: partner.fullDescription || partner.description }} />
                                 </div>
                             </ScrollArea>

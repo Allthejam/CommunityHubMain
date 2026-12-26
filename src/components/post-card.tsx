@@ -3,6 +3,7 @@
 
 import Image from 'next/image'
 import * as React from 'react';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import {
   MessageCircle,
   MoreVertical,
@@ -482,13 +483,12 @@ export default function PostCard({ post, className }: PostCardProps) {
               <Dialog>
                 <DialogTrigger asChild>
                   <div className="block relative aspect-video w-full my-2 rounded-lg overflow-hidden cursor-pointer group">
-                    <Image
+                    <FittedCardImage
                       src={videoInfo.thumb || 'https://picsum.photos/seed/video/800/450'}
                       alt="Video thumbnail"
-                      fill
-                      className="object-cover"
+                      className="w-full h-full"
                     />
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity opacity-70 group-hover:opacity-100">
+                    <div className="absolute inset-0 z-20 bg-black/40 flex items-center justify-center transition-opacity opacity-70 group-hover:opacity-100">
                         <Play className="h-12 w-12 text-white/80 transition-transform group-hover:scale-110" />
                     </div>
                   </div>
@@ -545,13 +545,13 @@ export default function PostCard({ post, className }: PostCardProps) {
                         className="group relative aspect-video w-full rounded-lg overflow-hidden border bg-muted/20 cursor-zoom-in text-left focus:outline-none focus:ring-2 focus:ring-primary"
                         title="Click to enlarge image"
                       >
-                        <Image
+                        <FittedCardImage
                           src={imgUrl}
                           alt={`Post image ${idx + 1}`}
-                          fill
-                          className="object-contain bg-white transition-transform duration-200 group-hover:scale-[1.02]"
+                          className="w-full h-full"
+                          imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
                         />
-                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-950/75 text-white px-2.5 py-1 text-[11px] font-semibold shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <span className="absolute bottom-2 right-2 z-20 inline-flex items-center gap-1 rounded-full bg-slate-950/75 text-white px-2.5 py-1 text-[11px] font-semibold shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                           <ZoomIn className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">Enlarge</span>
                         </span>

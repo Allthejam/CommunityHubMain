@@ -54,6 +54,7 @@ import {
 } from '@/lib/actions/marketplaceActions';
 import { findOrCreateChatForItem } from '@/lib/actions/chatActions';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -252,8 +253,8 @@ const ItemForm = ({
       <div className="space-y-2">
         <Label>Image (Optional)</Label>
         {image ? (
-          <div className="relative w-32 h-32">
-            <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} style={{ objectFit: 'cover' }} className="rounded-md border" />
+          <div className="relative w-32 h-32 bg-muted rounded-md border overflow-hidden">
+            <Image src={image} alt="Preview" fill unoptimized={image.startsWith('data:')} style={{ objectFit: 'contain' }} className="rounded-md" />
             <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6" onClick={() => setImage(null)}><X className="h-4 w-4" /></Button>
           </div>
         ) : (
@@ -364,11 +365,13 @@ const MarketplaceItemCard = ({
     }, [item.expiresAt]);
   
     return (
-      <Card className="flex flex-col">
+      <Card className="flex flex-col overflow-hidden">
         {item.image && (
-          <div className="relative w-full aspect-video">
-            <Image src={item.image} alt={item.title} fill unoptimized={item.image.startsWith('data:')} className="object-cover rounded-t-lg" />
-          </div>
+          <FittedCardImage
+            src={item.image}
+            alt={item.title}
+            className="w-full aspect-video rounded-t-lg"
+          />
         )}
         <CardHeader>
           <div className="flex items-start justify-between gap-2">

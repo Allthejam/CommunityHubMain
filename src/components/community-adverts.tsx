@@ -10,6 +10,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from './ui/badge';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { mockCommunityAdverts } from '@/lib/mock-data';
 import {
   Dialog,
@@ -67,15 +68,15 @@ const AdvertCard = ({ advert, originCommunityName }: { advert: Advert; originCom
             <Card className="overflow-hidden group cursor-pointer flex flex-col h-full">
                 <div className="relative aspect-video w-full bg-muted">
                     {advert.image && (
-                        <Image
+                        <FittedCardImage
                             src={advert.image}
                             alt={advert.title}
-                            fill
-                            className="object-cover transition-transform duration-300 group-hover:scale-105"
+                            className="w-full h-full"
+                            imgClassName="transition-transform duration-300 group-hover:scale-105"
                         />
                     )}
                     {originCommunityName && (
-                        <div className="absolute top-2 left-2 z-10">
+                        <div className="absolute top-2 left-2 z-20">
                             <NetworkOriginBadge communityName={originCommunityName} />
                         </div>
                     )}
@@ -100,9 +101,14 @@ const AdvertCard = ({ advert, originCommunityName }: { advert: Advert; originCom
             </DialogHeader>
             <ScrollArea className="max-h-[60vh] pr-6">
                 <div className="py-4 space-y-4">
-                     <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                        <Image src={advert.image || ''} alt={advert.title} fill className="object-contain p-4" />
-                    </div>
+                    {advert.image && (
+                        <FittedCardImage
+                            src={advert.image}
+                            alt={advert.title}
+                            className="w-full aspect-video rounded-md"
+                            imgClassName="p-2"
+                        />
+                    )}
                     <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: advert.fullDescription || advert.description || advert.shortDescription || '' }} />
                 </div>
             </ScrollArea>

@@ -375,7 +375,7 @@ export default function EditNewsStoryPage() {
                                 </div>
                             ) : story.image ? (
                                 <div className="relative w-48 h-32">
-                                    <Image src={story.image} alt="Story image preview" layout="fill" objectFit="cover" className="rounded-md border" />
+                                    <Image src={story.image} alt="Story image preview" layout="fill" objectFit="contain" className="rounded-md border bg-muted" />
                                     <Button
                                         type="button"
                                         variant="destructive"

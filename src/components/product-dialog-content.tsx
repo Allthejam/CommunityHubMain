@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import NextImage from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 import { ShoppingCart, Minus, Plus, Youtube, Store, X, Info, Lock } from 'lucide-react';
@@ -238,11 +239,10 @@ export const ProductDialogContent = ({ product, businessName, business, canAccep
                                 allowFullScreen
                             ></iframe>
                           ) : (
-                            <NextImage
+                            <FittedCardImage
                                 src={media.url}
                                 alt={media.description || `${product.name} image ${index + 1}`}
-                                fill
-                                className="object-contain rounded-md"
+                                className="w-full h-full rounded-md"
                             />
                           )}
                         </AspectRatio>

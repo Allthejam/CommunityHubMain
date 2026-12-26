@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import { useRouter } from "next/navigation";
 import { Card, CardDescription, CardHeader, CardTitle, CardFooter, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,15 +29,12 @@ const AdPreviewCard = ({ title, businessName, image, description, startDate, end
             <h3 className="text-center font-semibold mb-2">Advert Preview</h3>
             <Card className="flex flex-col overflow-hidden h-full">
                 <CardHeader className="p-0 relative">
-                    <div className="aspect-[4/3] w-full relative bg-muted">
-                         <Image
-                            src={image || 'https://picsum.photos/800/600'}
-                            alt={title}
-                            fill
-                            className="w-full h-full object-cover"
-                            data-ai-hint="advertisement image"
-                        />
-                    </div>
+                    <FittedCardImage
+                        src={image || 'https://picsum.photos/800/600'}
+                        alt={title}
+                        className="aspect-[4/3] w-full"
+                        dataAiHint="advertisement image"
+                    />
                 </CardHeader>
                 <CardHeader>
                     <CardTitle className="text-lg">{title}</CardTitle>

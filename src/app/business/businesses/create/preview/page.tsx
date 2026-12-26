@@ -4,6 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -97,10 +98,10 @@ const PreviewPageContent = () => {
             <Card className="overflow-hidden">
                 <div className="relative">
                     {profile.bannerImage ? (
-                        <Image src={profile.bannerImage} alt={`${name} banner`} width={1200} height={300} className="w-full h-48 md:h-64 object-cover" priority />
+                        <FittedCardImage src={profile.bannerImage} alt={`${name} banner`} className="w-full h-48 md:h-64" priority />
                     ) : <div className="h-48 md:h-64 bg-muted w-full" />}
-                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                     <div className="absolute bottom-0 left-0 p-6 flex items-end gap-4">
+                     <div className="absolute inset-0 z-20 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
+                     <div className="absolute bottom-0 left-0 z-30 p-6 flex items-end gap-4">
                         {profile.logoImage && (
                             <div className="relative w-24 h-24 md:w-32 md:h-32 rounded-lg border-4 border-background overflow-hidden -mb-12 md:-mb-16 bg-card">
                                 <Image src={profile.logoImage} alt={`${name} logo`} fill className="object-contain p-2" />

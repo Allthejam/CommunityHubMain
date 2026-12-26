@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from './ui/card';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import Link from 'next/link';
 import { ShoppingCart, Loader2, ArrowRight } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -57,16 +58,16 @@ const ProductCard = ({ item: product }: { item: Product }) => {
     <Card className="overflow-hidden h-full flex flex-col group cursor-pointer hover:shadow-lg transition-shadow">
         <div className="relative aspect-square w-full">
             {product.images && product.images.length > 0 && (
-                <Image
+                <FittedCardImage
                     src={product.images[0].url}
                     alt={product.name}
-                    fill
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    data-ai-hint="product photo"
+                    className="w-full h-full"
+                    imgClassName="transition-transform duration-300 group-hover:scale-105"
+                    dataAiHint="product photo"
                 />
             )}
             {product.onSale && (
-                <Badge variant="destructive" className="absolute top-2 left-2">SALE</Badge>
+                <Badge variant="destructive" className="absolute top-2 left-2 z-20">SALE</Badge>
             )}
         </div>
         <div className="p-2 flex-grow flex flex-col">

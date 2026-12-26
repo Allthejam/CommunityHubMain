@@ -3,6 +3,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { FittedCardImage } from "@/components/ui/fitted-card-image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { doc } from "firebase/firestore";
@@ -134,15 +135,12 @@ export default function EventDetailPage() {
             <main>
                 <article>
                      {event.image && (
-                         <div className="relative w-full aspect-video rounded-lg overflow-hidden mb-8 bg-muted">
-                            <Image
-                                src={event.image}
-                                alt={event.title}
-                                fill
-                                className="object-cover"
-                                priority
-                            />
-                        </div>
+                        <FittedCardImage
+                            src={event.image}
+                            alt={event.title}
+                            className="w-full aspect-video rounded-lg mb-8 border shadow-sm"
+                            priority
+                        />
                     )}
                     <header className="mb-8">
                         <div className="flex items-center gap-2 mb-4 flex-wrap">

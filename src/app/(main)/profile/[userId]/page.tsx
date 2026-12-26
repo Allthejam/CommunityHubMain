@@ -730,15 +730,22 @@ export default function UserProfilePage() {
         <>
             <div className="w-full">
                 <div className="relative h-48 md:h-64 w-full bg-muted group">
-                    <Image 
-                        src={bannerImage || "https://picsum.photos/seed/9/1600/400"} 
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={bannerImage || "https://picsum.photos/seed/9/1600/400"}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45 pointer-events-none select-none"
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={bannerImage || "https://picsum.photos/seed/9/1600/400"}
                         alt="Profile banner"
-                        fill
-                        className="object-cover"
+                        className="relative z-10 w-full h-full object-contain"
                         data-ai-hint="abstract landscape"
                     />
                     {isOwner && (
-                        <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="absolute top-4 right-4 z-20 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                             <input type="file" ref={bannerInputRef} onChange={(e) => handleFileChange(e, 'banner')} accept="image/*" className="hidden" />
                             <Button variant="secondary" size="sm" onClick={() => bannerInputRef.current?.click()}>
                                 <Upload className="mr-2 h-4 w-4" /> Update Banner

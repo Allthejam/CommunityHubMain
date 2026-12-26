@@ -18,6 +18,7 @@ import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from "@
 import { collection, query, where, doc } from "firebase/firestore";
 import Link from 'next/link';
 import Image from 'next/image';
+import { FittedCardImage } from '@/components/ui/fitted-card-image';
 import {
   Dialog,
   DialogContent,
@@ -93,11 +94,11 @@ const AdvertCard = ({ advert, layout = 'full' }: { advert: Advert; layout?: 'ful
                         </div>
                         <div className="relative h-full aspect-square flex-shrink-0 rounded-md overflow-hidden bg-muted border ml-2">
                             {advert.image && (
-                                <Image
+                                <FittedCardImage
                                     src={advert.image}
                                     alt={advert.headline}
-                                    fill
-                                    className="object-cover transition-transform duration-700 group-hover:scale-110"
+                                    className="w-full h-full"
+                                    imgClassName="transition-transform duration-700 group-hover:scale-105"
                                 />
                             )}
                         </div>
@@ -109,9 +110,14 @@ const AdvertCard = ({ advert, layout = 'full' }: { advert: Advert; layout?: 'ful
                     </DialogHeader>
                     <ScrollArea className="max-h-[60vh] pr-6">
                         <div className="py-4 space-y-4">
-                             <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                                <Image src={advert.image || ''} alt={advert.headline} fill className="object-contain p-4" />
-                            </div>
+                            {advert.image && (
+                                <FittedCardImage
+                                    src={advert.image}
+                                    alt={advert.headline}
+                                    className="w-full aspect-video rounded-md"
+                                    imgClassName="p-2"
+                                />
+                            )}
                             <div className="prose dark:prose-invert max-w-none text-muted-foreground" dangerouslySetInnerHTML={{ __html: advert.fullDescription || advert.shortDescription || '' }} />
                         </div>
                     </ScrollArea>
@@ -143,11 +149,11 @@ const AdvertCard = ({ advert, layout = 'full' }: { advert: Advert; layout?: 'ful
                         <CardHeader className="p-0">
                             <AspectRatio ratio={16 / 9} className="bg-muted">
                                 {advert.image && (
-                                    <Image
+                                    <FittedCardImage
                                         src={advert.image}
                                         alt={advert.headline}
-                                        fill
-                                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                        className="w-full h-full"
+                                        imgClassName="transition-transform duration-500 group-hover:scale-105"
                                     />
                                 )}
                             </AspectRatio>
@@ -167,9 +173,14 @@ const AdvertCard = ({ advert, layout = 'full' }: { advert: Advert; layout?: 'ful
                     </DialogHeader>
                     <ScrollArea className="max-h-[60vh] pr-6">
                         <div className="py-4 space-y-4">
-                            <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                                <Image src={advert.image || ''} alt={advert.headline} fill className="object-contain p-4" />
-                            </div>
+                            {advert.image && (
+                                <FittedCardImage
+                                    src={advert.image}
+                                    alt={advert.headline}
+                                    className="w-full aspect-video rounded-md"
+                                    imgClassName="p-2"
+                                />
+                            )}
                             <div className="prose dark:prose-invert max-w-none text-muted-foreground" dangerouslySetInnerHTML={{ __html: advert.fullDescription || advert.shortDescription || '' }} />
                         </div>
                     </ScrollArea>
@@ -200,11 +211,11 @@ const AdvertCard = ({ advert, layout = 'full' }: { advert: Advert; layout?: 'ful
                 <Card className="overflow-hidden group cursor-pointer flex flex-col h-full hover:shadow-lg transition-shadow">
                     <div className="relative w-full aspect-video bg-muted border-b">
                         {advert.image && (
-                            <Image
+                            <FittedCardImage
                                 src={advert.image}
                                 alt={advert.headline}
-                                fill
-                                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                className="w-full h-full"
+                                imgClassName="transition-transform duration-500 group-hover:scale-105"
                             />
                         )}
                     </div>
@@ -227,9 +238,14 @@ const AdvertCard = ({ advert, layout = 'full' }: { advert: Advert; layout?: 'ful
                 </DialogHeader>
                 <ScrollArea className="max-h-[60vh] pr-6">
                     <div className="py-4 space-y-4">
-                        <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                            <Image src={advert.image || ''} alt={advert.headline} fill className="object-contain p-4" />
-                        </div>
+                        {advert.image && (
+                            <FittedCardImage
+                                src={advert.image}
+                                alt={advert.headline}
+                                className="w-full aspect-video rounded-md"
+                                imgClassName="p-2"
+                            />
+                        )}
                         <div className="prose dark:prose-invert max-w-none text-muted-foreground" dangerouslySetInnerHTML={{ __html: advert.fullDescription || advert.shortDescription }} />
                     </div>
                 </ScrollArea>
@@ -264,11 +280,11 @@ const PartnerAdvertCard = ({ advert }: { advert: Advert }) => {
             <Card className="overflow-hidden group cursor-pointer flex flex-col h-full hover:shadow-md transition-shadow">
                 <div className="relative aspect-square w-full bg-muted">
                     {advert.image && (
-                        <Image
+                        <FittedCardImage
                             src={advert.image}
                             alt={advert.headline}
-                            fill
-                            className="object-cover transition-transform duration-300 group-hover:scale-105"
+                            className="w-full h-full"
+                            imgClassName="p-2 transition-transform duration-300 group-hover:scale-105"
                         />
                     )}
                 </div>
@@ -283,9 +299,14 @@ const PartnerAdvertCard = ({ advert }: { advert: Advert }) => {
             </DialogHeader>
             <ScrollArea className="max-h-[60vh] pr-6">
                 <div className="py-4 space-y-4">
-                    <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
-                        <Image src={advert.image} alt={advert.headline} fill className="object-contain p-4" />
-                    </div>
+                    {advert.image && (
+                        <FittedCardImage
+                            src={advert.image}
+                            alt={advert.headline}
+                            className="w-full aspect-video rounded-md"
+                            imgClassName="p-2"
+                        />
+                    )}
                     <div className="prose dark:prose-invert max-w-none text-muted-foreground" dangerouslySetInnerHTML={{ __html: advert.fullDescription || advert.shortDescription }} />
                 </div>
             </ScrollArea>
