@@ -420,6 +420,31 @@ service cloud.firestore {
       allow write: if isSignedIn();
     }
 
+    match /audioTours/{tourId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /chunks/{chunkId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+    }
+
+    match /platform_media_hub/{mediaId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /chunks/{chunkId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+    }
+
+    match /platform_media_config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /{document=**} {
       allow read: if true;
       allow write: if isSignedIn();

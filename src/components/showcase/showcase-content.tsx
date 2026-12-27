@@ -36,6 +36,7 @@ import {
   ShowcasePersonaKey,
   SHOWCASE_PERSONAS,
 } from '@/components/showcase/ShowcaseTabContent';
+import { ShowcaseMediaVault } from '@/components/showcase/showcase-media-vault';
 import { SHOWCASE_IMAGES } from '@/lib/showcase-images';
 import {
   DEFAULT_SHOWCASE_SEO_DATA,
@@ -843,6 +844,9 @@ export function ShowcaseContent({
           </Accordion>
         </div>
       </section>
+
+      {/* SECTION 7.5: OFFICIAL YOUTUBE, AUDIO OVERVIEWS & VISUAL GUIDES */}
+      <ShowcaseMediaVault />
 
       {/* SECTION 8: FINAL CALL TO ACTION */}
       <section className="py-16 md:py-24 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-t border-slate-800 relative overflow-hidden">

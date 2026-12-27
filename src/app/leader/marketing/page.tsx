@@ -32,6 +32,7 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Image from 'next/image';
 import { getLeaderMarketingHubDataAction } from '@/lib/actions/marketingActions';
+import { LeaderMediaShareKit } from '@/components/leader-dashboard/leader-media-share-kit';
 
 type MarketingCampaign = {
     id: string;
@@ -316,6 +317,8 @@ export default function LeaderMarketingPage() {
                     </Link>
                 </Button>
             </div>
+
+            <LeaderMediaShareKit />
 
             <Card>
                 <CardHeader className="pb-4">

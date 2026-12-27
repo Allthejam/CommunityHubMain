@@ -28,6 +28,18 @@ import { useDoc, useMemoFirebase, useFirestore } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 
+function resolveAudioSrc(raw?: string): string {
+  if (!raw) return '';
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname === 'localhost' &&
+    raw.includes('/api/audio-stream/')
+  ) {
+    return raw.slice(raw.indexOf('/api/audio-stream/'));
+  }
+  return raw;
+}
+
 const accountTypes = [
   {
     icon: User,
@@ -127,7 +139,7 @@ function AccountTypeItem({ acc, communityParam, playingAudioId, onTogglePlay, se
                         </Button>
                         <audio 
                             ref={audioRef}
-                            src={audioTourData.audioUrl} 
+                            src={resolveAudioSrc(audioTourData.audioUrl)} 
                             preload="none"
                         />
                     </>
@@ -242,7 +254,7 @@ function AccountTypePageInner() {
                     </Button>
                     <audio 
                         ref={mainAudioRef}
-                        src={audioTourData.audioUrl} 
+                        src={resolveAudioSrc(audioTourData.audioUrl)} 
                         preload="none"
                     />
                 </>
