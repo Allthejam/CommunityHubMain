@@ -73,6 +73,80 @@ function formatDateSafe(dateStr?: string) {
   return format(d, 'dd MMM yyyy');
 }
 
+function formatUkOrdinalDate(isoDate?: string): string {
+  if (!isoDate) return '';
+  const clean = isoDate.slice(0, 10);
+  const [y, m, d] = clean.split('-').map(Number);
+  if (!y || !m || !d) return formatDateSafe(isoDate);
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  const suffix =
+    d % 100 >= 11 && d % 100 <= 13
+      ? 'th'
+      : d % 10 === 1
+        ? 'st'
+        : d % 10 === 2
+          ? 'nd'
+          : d % 10 === 3
+            ? 'rd'
+            : 'th';
+  return `${d}${suffix} ${months[m - 1] || ''} ${y}`;
+}
+
+function getActiveSchoolHolidayBannerText(
+  communityName: string,
+  holidays: SchoolHolidayItem[],
+  bankHolidays: Array<{ title: string; date: string }>
+): string | null {
+  const todayIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/London',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+  const activeCustom = holidays
+    .filter((h) => Boolean(h.startDate))
+    .map((h) => ({
+      title: h.title,
+      startKey: h.startDate.slice(0, 10),
+      endKey: (h.endDate || h.startDate).slice(0, 10),
+    }))
+    .filter((h) => h.startKey <= todayIso && todayIso <= h.endKey)
+    .sort((a, b) => b.endKey.localeCompare(a.endKey));
+
+  let active = activeCustom[0] || null;
+  if (!active) {
+    const bh = bankHolidays.find((b) => b.date?.slice(0, 10) === todayIso);
+    if (bh) {
+      active = { title: bh.title, startKey: bh.date.slice(0, 10), endKey: bh.date.slice(0, 10) };
+    }
+  }
+  if (!active) return null;
+
+  const fromMs = Date.parse(`${todayIso}T00:00:00Z`);
+  const toMs = Date.parse(`${active.endKey}T00:00:00Z`);
+  const daysLeft = Math.round((toMs - fromMs) / (24 * 60 * 60 * 1000));
+  const daysLeftText =
+    daysLeft <= 0
+      ? 'last day today'
+      : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
+  const titleSuffix = active.title ? ` • ${active.title}` : '';
+  return `${communityName || 'Local'} schools are on holiday until ${formatUkOrdinalDate(active.endKey)} (${daysLeftText}${titleSuffix})`;
+}
+
 function getHolidayCountdown(
   startDate?: string,
   endDate?: string
@@ -196,6 +270,7 @@ export function SchoolClosuresCard({
   }, [isLeader, userProfile, communityId]);
 
   const [loading, setLoading] = useState(true);
+  const [communityName, setCommunityName] = useState('Local');
   const [councilName, setCouncilName] = useState('Local Council');
   const [councilUrl, setCouncilUrl] = useState('https://www.gov.uk/check-school-closure');
   const [alerts, setAlerts] = useState<SchoolAlertItem[]>([]);
@@ -246,6 +321,7 @@ export function SchoolClosuresCard({
       });
       if (res.ok) {
         const data = await res.json();
+        if (data.communityName) setCommunityName(data.communityName);
         if (data.councilName) setCouncilName(data.councilName);
         if (data.councilUrl) setCouncilUrl(data.councilUrl);
         setAlerts(data.alerts || []);
@@ -509,17 +585,34 @@ export function SchoolClosuresCard({
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="flex items-center gap-2 font-semibold text-emerald-900 dark:text-emerald-200">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  No school issues or closures reported locally.
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  For live council-wide updates, check {councilName}.
-                </span>
-              </div>
-            )}
+            ) : (() => {
+              const holidayBannerText = getActiveSchoolHolidayBannerText(
+                communityName,
+                holidays,
+                bankHolidays
+              );
+              return holidayBannerText ? (
+                <div className="rounded-xl border border-amber-300/80 bg-amber-50/80 dark:bg-amber-950/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-2 font-semibold text-amber-950 dark:text-amber-200">
+                    <Calendar className="h-4 w-4 text-amber-600 shrink-0" />
+                    {holidayBannerText}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    No emergency closures reported &bull; {councilName}
+                  </span>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-2 font-semibold text-emerald-900 dark:text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    No school issues or closures reported locally.
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    For live council-wide updates, check {councilName}.
+                  </span>
+                </div>
+              );
+            })()}
 
             {/* Upcoming School Holidays & UK Public Holidays (First 6 in date order) */}
             {(holidays.length > 0 || bankHolidays.length > 0) && (() => {
@@ -714,12 +807,24 @@ export function SchoolClosuresCard({
                               </p>
                             ))}
                           </div>
-                        ) : (
-                          <div className="rounded-xl border border-emerald-300/70 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                            All local schools currently open — no active closures reported.
-                          </div>
-                        )}
+                        ) : (() => {
+                          const holidayBannerText = getActiveSchoolHolidayBannerText(
+                            communityName,
+                            holidays,
+                            bankHolidays
+                          );
+                          return holidayBannerText ? (
+                            <div className="rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-50 to-orange-50/70 dark:from-amber-950/35 dark:to-orange-950/20 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-amber-950 dark:text-amber-200">
+                              <Calendar className="h-4 w-4 text-amber-600 shrink-0" />
+                              {holidayBannerText}
+                            </div>
+                          ) : (
+                            <div className="rounded-xl border border-emerald-300/70 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                              All {communityName} schools currently open — no active closures reported.
+                            </div>
+                          );
+                        })()}
 
                         <div className="max-h-[55vh] overflow-y-auto space-y-2.5 pr-1">
                           {allCombinedHolidays.map((entry) => renderHolidayTile(entry, true))}

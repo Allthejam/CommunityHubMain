@@ -15,6 +15,117 @@ function getLondonTodayIso(): string {
   }).format(new Date());
 }
 
+function isLondonWeekend(todayIso: string): boolean {
+  const [y, m, d] = todayIso.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return false;
+  const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dayOfWeek === 0 || dayOfWeek === 6;
+}
+
+function formatUkHolidayDate(isoDate: string): string {
+  const clean = isoDate.slice(0, 10);
+  const [y, m, d] = clean.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  const suffix =
+    d % 100 >= 11 && d % 100 <= 13
+      ? 'th'
+      : d % 10 === 1
+        ? 'st'
+        : d % 10 === 2
+          ? 'nd'
+          : d % 10 === 3
+            ? 'rd'
+            : 'th';
+  return `${d}${suffix} ${months[m - 1] || ''} ${y}`;
+}
+
+function resolveUkDivision(commData: Record<string, any>): 'scotland' | 'england-and-wales' | 'northern-ireland' {
+  const searchText = [
+    commData?.name,
+    commData?.region,
+    commData?.state,
+    commData?.county,
+    commData?.country,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  if (searchText.includes('northern ireland')) return 'northern-ireland';
+
+  const scottishKeywords = [
+    'scotland',
+    'highland',
+    'grantown',
+    'aviemore',
+    'inverness',
+    'nairn',
+    'badenoch',
+    'strathspey',
+    'fort william',
+    'skye',
+    'wick',
+    'thurso',
+    'dingwall',
+    'cairngorm',
+    'ullapool',
+    'moray',
+    'elgin',
+    'forres',
+    'aberdeen',
+    'perth',
+    'fife',
+    'argyll',
+    'stirling',
+    'edinburgh',
+    'glasgow',
+  ];
+  if (scottishKeywords.some((kw) => searchText.includes(kw))) {
+    return 'scotland';
+  }
+  return 'england-and-wales';
+}
+
+async function fetchActiveUkBankHolidayForToday(
+  commData: Record<string, any>,
+  todayIso: string
+): Promise<{ title: string; startDate: string; endDate: string } | null> {
+  try {
+    const division = resolveUkDivision(commData);
+    const res = await fetch('https://www.gov.uk/bank-holidays.json', {
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const govJson = await res.json();
+    const events: Array<{ title: string; date: string }> = govJson?.[division]?.events || [];
+    const dismissedKeys = new Set<string>(
+      Array.isArray(commData?.dismissedBankHolidays) ? commData.dismissedBankHolidays : []
+    );
+    const match = events.find(
+      (e) => e.date === todayIso && !dismissedKeys.has(`${e.date}__${e.title}`)
+    );
+    if (!match) return null;
+    return { title: match.title, startDate: match.date, endDate: match.date };
+  } catch {
+    return null;
+  }
+}
+
 function getLondonTime(): { hour: number; minute: number; isAfter730: boolean; label: string } {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/London',
@@ -175,37 +286,83 @@ async function buildCommunityBulletin(
       ])
     : ['No boundary mapped yet', 'No boundary mapped yet'];
 
-  const activeClosures = schoolAlertsSnap.docs.map((d) => d.data() as any);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const activeClosures = schoolAlertsSnap.docs
+    .map((d) => d.data() as any)
+    .filter((data) => {
+      const createdMs = data.createdAt ? new Date(data.createdAt).getTime() : 0;
+      const isExpired =
+        (typeof data.expiresAtMs === 'number' && data.expiresAtMs <= nowMs) ||
+        (typeof data.expiresAt === 'string' && data.expiresAt <= nowIso) ||
+        (!data.expiresAt && !data.expiresAtMs && createdMs > 0 && createdMs + 48 * 60 * 60 * 1000 <= nowMs);
+      return !isExpired;
+    });
+
+  const holidays = schoolHolidaysSnap.docs
+    .map((d) => d.data() as any)
+    .filter((h) => Boolean(h?.startDate))
+    .map((h) => ({
+      title: String(h.title || '').trim(),
+      startKey: String(h.startDate).slice(0, 10),
+      endKey: String(h.endDate || h.startDate).slice(0, 10),
+    }));
+
+  // Find any school holiday currently active today (preferring the latest end date if ranges overlap)
+  const activeCustomHolidays = holidays
+    .filter((h) => h.startKey <= todayIso && todayIso <= h.endKey)
+    .sort((a, b) => b.endKey.localeCompare(a.endKey));
+
+  let activeHoliday: { title: string; startKey: string; endKey: string } | null =
+    activeCustomHolidays[0] || null;
+
+  if (!activeHoliday) {
+    const bankHol = await fetchActiveUkBankHolidayForToday(commData, todayIso);
+    if (bankHol) {
+      activeHoliday = {
+        title: bankHol.title,
+        startKey: bankHol.startDate,
+        endKey: bankHol.endDate,
+      };
+    }
+  }
+
   const schoolLines: string[] = [];
 
   if (activeClosures.length > 0) {
     const names = activeClosures.slice(0, 3).map((a) => `${a.schoolName} (${a.status})`).join(', ');
     schoolLines.push(`School Alerts: ${names}`);
+  } else if (activeHoliday) {
+    const daysLeft = diffDaysIso(todayIso, activeHoliday.endKey);
+    const endFormatted = formatUkHolidayDate(activeHoliday.endKey);
+    const daysLeftText =
+      daysLeft <= 0
+        ? 'last day today'
+        : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
+    const holidayTitleSuffix = activeHoliday.title ? ` • ${activeHoliday.title}` : '';
+    schoolLines.push(
+      `${communityName} schools are on holiday until ${endFormatted} (${daysLeftText}${holidayTitleSuffix})`
+    );
+  } else if (isLondonWeekend(todayIso)) {
+    schoolLines.push(`Weekend — no school closures or issues reported for ${communityName}`);
   } else {
-    schoolLines.push('All local schools currently open');
+    schoolLines.push(`All ${communityName} schools currently open`);
   }
 
-  const holidays = schoolHolidaysSnap.docs.map((d) => d.data() as any);
-  for (const h of holidays) {
-    if (!h.startDate) continue;
-    const daysToStart = diffDaysIso(todayIso, h.startDate);
-    if (daysToStart === 0) {
-      schoolLines.push(`🎉 ${h.title} starts today!`);
-    } else if (daysToStart >= 1 && daysToStart <= 5) {
-      schoolLines.push(`⏳ ${daysToStart} day${daysToStart > 1 ? 's' : ''} until ${h.title}`);
-    }
+  // Upcoming holiday countdowns (for future holidays starting within 7 days)
+  const futureHolidays = holidays
+    .filter((h) => h.startKey > todayIso)
+    .sort((a, b) => a.startKey.localeCompare(b.startKey));
 
-    const endDate = h.endDate || h.startDate;
-    const backToSchoolIso = addDaysIso(endDate, 1);
-    const daysToReturn = diffDaysIso(todayIso, backToSchoolIso);
-    if (daysToReturn >= 1 && daysToReturn <= 5 && todayIso >= h.startDate && todayIso <= endDate) {
+  for (const h of futureHolidays) {
+    if (activeHoliday && h.startKey <= activeHoliday.endKey) continue;
+    const daysToStart = diffDaysIso(todayIso, h.startKey);
+    if (daysToStart >= 1 && daysToStart <= 7) {
       schoolLines.push(
-        `🎒 ${daysToReturn} day${daysToReturn > 1 ? 's' : ''} until back to school (after ${h.title})`
+        `⏳ ${daysToStart} ${daysToStart === 1 ? 'day' : 'days'} until ${h.title || 'School Holiday'} (starts ${formatUkHolidayDate(h.startKey)})`
       );
     }
   }
-
-  const nowMs = Date.now();
   const leaderNotices: Array<{ id: string; title: string; message: string; linkUrl?: string }> = [];
   const cleanupNoticeBatch = firestore.batch();
   let hasNoticeCleanup = false;
@@ -270,6 +427,7 @@ async function cleanupExpiredDailyBriefings(firestore: FirebaseFirestore.Firesto
 async function handleDailyBriefing(request: Request) {
   const { searchParams } = new URL(request.url);
   const previewUserId = searchParams.get('userId');
+  const requestedCommunityId = searchParams.get('communityId');
   const cronCheck = searchParams.get('cronCheck') === '1';
 
   // Single-user live bulletin fetch for the in-app Morning Bulletin popup
@@ -283,16 +441,32 @@ async function handleDailyBriefing(request: Request) {
         return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
       }
       const u = userDoc.data() || {};
-      const commId = u.primaryHomeCommunityId || u.homeCommunityId || u.communityId;
+      const homeCommId = u.primaryHomeCommunityId || u.homeCommunityId || u.communityId;
+      const commId = requestedCommunityId || homeCommId;
       if (!commId) {
         return NextResponse.json({ success: false, error: 'No home community set' });
       }
+      const isVisitingOtherCommunity = Boolean(homeCommId && commId !== homeCommId);
       const firstName = String(u.firstName || u.name || 'Neighbour').trim().split(/\s+/)[0];
       const bulletin = await buildCommunityBulletin(firestore, commId, todayIso, false);
-      const greeting = `Good morning ${firstName}, this is your morning bulletin from your community ${bulletin.communityName}.`;
+      const greeting = isVisitingOtherCommunity
+        ? `Good morning ${firstName}, here is today's morning bulletin for ${bulletin.communityName} (visiting).`
+        : `Good morning ${firstName}, this is your morning bulletin from your community ${bulletin.communityName}.`;
+
+      const leaderSummary =
+        bulletin.leaderNotices.length > 0
+          ? bulletin.leaderNotices.map((n) => `📌 ${n.title}: ${n.message}`)
+          : [];
+      const summaryBody = [
+        ...leaderSummary,
+        `Weather: ${bulletin.weatherLine}`,
+        `Roads: ${bulletin.roadsLine}`,
+        ...bulletin.schoolLines,
+      ].join(' • ');
 
       // Ensure today's Daily Morning Briefing is also recorded in the user's Notification Center if not sent yet today
       if (
+        !isVisitingOtherCommunity &&
         getLondonTime().isAfter730 &&
         u.dailyBriefingLastSentDate !== todayIso &&
         u.mailingLists?.standard !== false &&
@@ -300,16 +474,6 @@ async function handleDailyBriefing(request: Request) {
       ) {
         const nowMs = Date.now();
         const expiresAtMs = nowMs + 20 * 60 * 60 * 1000;
-        const leaderSummary =
-          bulletin.leaderNotices.length > 0
-            ? bulletin.leaderNotices.map((n) => `📌 ${n.title}: ${n.message}`)
-            : [];
-        const summaryBody = [
-          ...leaderSummary,
-          `Weather: ${bulletin.weatherLine}`,
-          `Roads: ${bulletin.roadsLine}`,
-          ...bulletin.schoolLines,
-        ].join(' • ');
 
         await Promise.all([
           firestore
@@ -353,6 +517,25 @@ async function handleDailyBriefing(request: Request) {
 
         // Also kick off the full community cron in the background if the scheduled cron hasn't run yet today
         fetch(`${origin}/api/cron/daily-briefing?cronCheck=1`, { cache: 'no-store' }).catch(() => {});
+      } else if (!isVisitingOtherCommunity && u.dailyBriefingLastSentDate === todayIso) {
+        // Keep today's existing notification details in sync with the latest live weather/roads/school holiday lines
+        const existingNotifRef = firestore
+          .collection('notifications')
+          .doc(`briefing-${todayIso}-${previewUserId}`);
+        existingNotifRef
+          .get()
+          .then((snap) => {
+            if (snap.exists) {
+              return existingNotifRef.update({
+                'details.weatherLine': bulletin.weatherLine,
+                'details.roadsLine': bulletin.roadsLine,
+                'details.schoolLines': bulletin.schoolLines,
+                'details.leaderNotices': bulletin.leaderNotices,
+                'details.message': `${greeting} ${summaryBody}`,
+              });
+            }
+          })
+          .catch(() => {});
       }
 
       return NextResponse.json({

@@ -78,9 +78,15 @@ function DailyBriefingPopupInner() {
 
     fetchingRef.current = true;
     try {
-      const res = await fetch(`/api/cron/daily-briefing?userId=${encodeURIComponent(user.uid)}`, {
-        cache: 'no-store',
-      });
+      const visitedId =
+        typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null;
+      const commQuery = visitedId ? `&communityId=${encodeURIComponent(visitedId)}` : '';
+      const res = await fetch(
+        `/api/cron/daily-briefing?userId=${encodeURIComponent(user.uid)}${commQuery}`,
+        {
+          cache: 'no-store',
+        }
+      );
       if (!res.ok) return;
       const data: BulletinPayload = await res.json();
       if (data.success) {
