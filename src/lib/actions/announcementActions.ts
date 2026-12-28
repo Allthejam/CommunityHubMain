@@ -270,12 +270,63 @@ async function dispatchAnnouncementNotifications(
         .map((m) => ({ email: m.email!, name: m.name }));
 
       if (emailRecipients.length > 0) {
+        const publicBase = (
+          process.env.NEXT_PUBLIC_BASE_URL || 'https://www.my-community-hub.co.uk'
+        ).replace(/\/+$/, '');
+        let bannerImgUrl = '';
+        if (typeof announcementData.image === 'string' && announcementData.image.trim()) {
+          bannerImgUrl = announcementData.image.startsWith('http')
+            ? announcementData.image.trim()
+            : `${publicBase}/api/announcement-image/${encodeURIComponent(announcementId)}.jpg`;
+        }
+
+        const headerBg = isEmergency
+          ? '#b91c1c'
+          : isUrgent
+          ? '#d97706'
+          : '#0f172a';
+        const senderLabel =
+          announcementData.sentBy ||
+          announcementData.creator ||
+          'My Community Hub';
+
+        const richHtml = `
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+            <div style="background:${headerBg};color:#ffffff;padding:22px 26px;">
+              <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;opacity:0.88;margin-bottom:6px;">
+                ${senderLabel} • Official Broadcast
+              </div>
+              <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:800;color:#ffffff;">
+                ${announcementData.subject}
+              </h1>
+            </div>
+            ${
+              bannerImgUrl
+                ? `<div style="background:#0f172a;text-align:center;"><img src="${bannerImgUrl}" alt="${String(
+                    announcementData.subject || 'Announcement'
+                  ).replace(/"/g, '&quot;')}" style="display:block;width:100%;max-height:360px;object-fit:cover;" /></div>`
+                : ''
+            }
+            <div style="padding:24px 26px;color:#1e293b;font-size:15px;line-height:1.65;">
+              ${announcementData.message}
+              <div style="margin-top:26px;padding-top:18px;border-top:1px solid #e2e8f0;text-align:center;">
+                <a href="${publicBase}/home" style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;">
+                  Open My Community Hub →
+                </a>
+              </div>
+            </div>
+            <div style="background:#f8fafc;padding:14px 26px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;text-align:center;">
+              Sent from <strong>${senderLabel}</strong> via <a href="${publicBase}" style="color:#0284c7;text-decoration:none;">my-community-hub.co.uk</a>
+            </div>
+          </div>
+        `;
+
         await sendEmail({
           to: [],
           bcc: emailRecipients,
           forceBcc: true,
           subject: pushTitle,
-          htmlContent: `<h2>${announcementData.subject}</h2><div>${announcementData.message}</div>`,
+          htmlContent: richHtml,
         });
       }
     }
@@ -1008,5 +1059,132 @@ export async function flagRoadAlertToLeadersAction(params: {
   } catch (error: any) {
     console.error('Error in flagRoadAlertToLeadersAction:', error);
     return { success: false, error: error.message };
+  }
+}
+
+function parseAnyTimestampMs(val: any): number | null {
+  if (!val) return null;
+  if (typeof val?.toDate === 'function') return val.toDate().getTime();
+  if (typeof val?.seconds === 'number') return val.seconds * 1000;
+  if (typeof val?._seconds === 'number') return val._seconds * 1000;
+  const t = new Date(val).getTime();
+  return Number.isNaN(t) ? null : t;
+}
+
+/**
+ * Automated Scheduled Announcement Release & Expiry Processor:
+ * 1. Promotes `status == "Scheduled"` announcements whose `startDate <= now` to `"Live"`
+ *    and dispatches all queued in-app notifications, web push alerts, and private BCC Brevo emails.
+ * 2. Archives `status == "Live"` announcements whose explicit `endDate <= now`, OR dateless
+ *    announcements older than 14 days.
+ */
+export async function processScheduledAndExpiredAnnouncementsAction(): Promise<{
+  success: boolean;
+  activatedIds: string[];
+  archivedIds: string[];
+  error?: string;
+}> {
+  const activatedIds: string[] = [];
+  const archivedIds: string[] = [];
+
+  try {
+    const { firestore } = initializeAdminApp();
+    const nowMs = Date.now();
+    const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
+    const announcementsRef = firestore.collection('announcements');
+
+    // 1. Activate due Scheduled announcements & dispatch notifications + queued BCC emails
+    const scheduledSnap = await announcementsRef
+      .where('status', '==', 'Scheduled')
+      .get();
+
+    for (const docSnap of scheduledSnap.docs) {
+      const data = docSnap.data();
+      const startMs = parseAnyTimestampMs(data.startDate);
+
+      // Only release once startDate has arrived (if startDate is missing, keep waiting unless manually released)
+      if (startMs === null || startMs > nowMs) {
+        continue;
+      }
+
+      // Atomically claim the Scheduled -> Live transition so overlapping runs never double-activate
+      const claimedData = await firestore.runTransaction(async (tx) => {
+        const fresh = await tx.get(docSnap.ref);
+        if (!fresh.exists || fresh.data()?.status !== 'Scheduled') {
+          return null;
+        }
+        const currentHistory = Array.isArray(fresh.data()?.history)
+          ? fresh.data()!.history
+          : [];
+        tx.update(docSnap.ref, {
+          status: 'Live',
+          activatedAt: Timestamp.now(),
+          history: [
+            ...currentHistory,
+            {
+              status: 'Live',
+              timestamp: Timestamp.now(),
+              actorId: 'system-scheduled-release',
+            },
+          ],
+        });
+        return fresh.data();
+      });
+
+      if (claimedData) {
+        activatedIds.push(docSnap.id);
+        await dispatchAnnouncementNotifications(
+          firestore,
+          docSnap.id,
+          { ...claimedData, status: 'Live' },
+          Boolean(claimedData.sendEmail)
+        );
+      }
+    }
+
+    // 2. Auto-archive expired Live announcements (either explicit endDate <= now, or no endDate & >14 days old)
+    const liveSnap = await announcementsRef.where('status', '==', 'Live').get();
+
+    for (const docSnap of liveSnap.docs) {
+      const data = docSnap.data();
+      const endMs = parseAnyTimestampMs(data.endDate);
+      const refStartMs =
+        parseAnyTimestampMs(data.activatedAt) ??
+        parseAnyTimestampMs(data.startDate) ??
+        parseAnyTimestampMs(data.createdAt);
+
+      const expiredByEndDate = endMs !== null && endMs <= nowMs;
+      const expiredBy14DayFallback =
+        endMs === null && refStartMs !== null && nowMs - refStartMs >= fourteenDaysMs;
+
+      if (expiredByEndDate || expiredBy14DayFallback) {
+        await docSnap.ref.update({
+          status: 'Archived',
+          archivedAt: Timestamp.now(),
+          history: FieldValue.arrayUnion({
+            status: 'Archived',
+            timestamp: Timestamp.now(),
+            actorId: expiredByEndDate
+              ? 'system-scheduled-expiry'
+              : 'system-auto-archive-14d',
+          }),
+        });
+        archivedIds.push(docSnap.id);
+      }
+    }
+
+    return {
+      success: true,
+      activatedIds,
+      archivedIds,
+    };
+  } catch (err: any) {
+    console.error('[processScheduledAndExpiredAnnouncementsAction] Error:', err);
+    return {
+      success: false,
+      activatedIds,
+      archivedIds,
+      error: err?.message || 'Failed processing scheduled announcements.',
+    };
   }
 }

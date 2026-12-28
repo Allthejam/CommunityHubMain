@@ -183,13 +183,26 @@ export function CommunityBroadcastComposer() {
             return;
         }
 
-        const isImmediate = activateImmediately || severity === 'urgent' || selectedBroadcast === 'emergency';
-        if (!isImmediate && (startDate && !endDate)) {
-            toast({ title: "Error", description: "An end date is required when a start date is set.", variant: "destructive" });
+        const isImmediate = activateImmediately || selectedBroadcast === 'emergency';
+        if (!isImmediate && !startDate) {
+            toast({ title: "Error", description: "Please select a release date and time for your scheduled announcement.", variant: "destructive" });
+            return;
+        }
+        if (!isImmediate && startDate && endDate && endDate.getTime() <= startDate.getTime()) {
+            toast({ title: "Error", description: "The optional end date & time must be after the start date & time.", variant: "destructive" });
             return;
         }
 
         setIsSubmitting(true);
+        const fmtDt = (d: Date) =>
+            d.toLocaleString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+            });
         
         try {
             const result = await createCommunityAnnouncementAction({
@@ -202,10 +215,10 @@ export function CommunityBroadcastComposer() {
                 severity: selectedBroadcast === 'standard' ? severity : undefined,
                 status: isImmediate ? "Live" : "Scheduled",
                 scheduledDates: isImmediate
-                    ? new Date().toLocaleDateString()
-                    : (startDate && endDate ? `${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()}` : "Not specified"),
-                startDate: !isImmediate ? startDate : null,
-                endDate: !isImmediate ? endDate : null,
+                    ? fmtDt(new Date())
+                    : (startDate && endDate ? `${fmtDt(startDate)} → ${fmtDt(endDate)}` : (startDate ? `Releases ${fmtDt(startDate)}` : "Not specified")),
+                startDate: !isImmediate && startDate ? startDate : null,
+                endDate: !isImmediate && endDate ? endDate : null,
                 sentBy: userProfile?.broadcastDisplayName || userProfile?.name || (isDemo ? "Demo Community Leader" : "Community Leader"),
                 sendEmail: sendEmail,
             });
@@ -358,12 +371,24 @@ export function CommunityBroadcastComposer() {
                             {!activateImmediately && (
                                 <div className="grid sm:grid-cols-2 gap-4 pl-8 pt-2">
                                     <div className="space-y-2">
-                                        <Label htmlFor="start-date" className="flex items-center gap-2"><Calendar className="h-4 w-4" /> Start Date</Label>
-                                        <DatePicker date={startDate} setDate={setStartDate} />
+                                        <Label htmlFor="start-date" className="flex items-center gap-2"><Calendar className="h-4 w-4" /> Release Date &amp; Time *</Label>
+                                        <Input
+                                            id="start-date"
+                                            type="datetime-local"
+                                            value={startDate ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}T${String(startDate.getHours()).padStart(2, '0')}:${String(startDate.getMinutes()).padStart(2, '0')}` : ''}
+                                            onChange={(e) => setStartDate(e.target.value ? new Date(e.target.value) : undefined)}
+                                            className="font-mono text-xs"
+                                        />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="end-date" className="flex items-center gap-2"><Clock className="h-4 w-4" /> End Date *</Label>
-                                        <DatePicker date={endDate} setDate={setEndDate} />
+                                        <Label htmlFor="end-date" className="flex items-center gap-2"><Clock className="h-4 w-4" /> Auto-Archive Date &amp; Time (Optional)</Label>
+                                        <Input
+                                            id="end-date"
+                                            type="datetime-local"
+                                            value={endDate ? `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}T${String(endDate.getHours()).padStart(2, '0')}:${String(endDate.getMinutes()).padStart(2, '0')}` : ''}
+                                            onChange={(e) => setEndDate(e.target.value ? new Date(e.target.value) : undefined)}
+                                            className="font-mono text-xs"
+                                        />
                                     </div>
                                 </div>
                             )}
@@ -390,10 +415,14 @@ export function CommunityBroadcastComposer() {
                  <Button 
                     variant={selectedBroadcast === 'emergency' ? 'destructive' : 'default'} 
                     onClick={handleSubmit}
-                    disabled={isSubmitting || (!activateImmediately && startDate && !endDate)}
+                    disabled={isSubmitting || (!activateImmediately && !startDate)}
                 >
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                    {selectedBroadcast === 'emergency' ? 'Dispatch Emergency Broadcast' : 'Schedule Broadcast'}
+                    {selectedBroadcast === 'emergency'
+                        ? 'Dispatch Emergency Broadcast'
+                        : activateImmediately
+                        ? 'Publish Broadcast Now'
+                        : 'Schedule Broadcast'}
                 </Button>
             </CardFooter>
         </Card>

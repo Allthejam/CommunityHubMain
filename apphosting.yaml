@@ -22,6 +22,11 @@ scheduledTasks:
     timeZone: "Etc/UTC"
     uri: /api/cron/check-free-listings
     httpMethod: get
+  - id: process-scheduled-announcements
+    schedule: "*/5 * * * *"
+    timeZone: "Europe/London"
+    uri: /api/cron/process-scheduled-announcements
+    httpMethod: get
   - id: check-expired-announcements
     schedule: "0 1 * * *"
     timeZone: "Etc/UTC"
