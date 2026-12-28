@@ -49,8 +49,8 @@ export function ReportsCard({ communityId: propCommunityId }: { communityId?: st
                             <AlertCircle className="h-5 w-5" />
                         </div>
                         <div>
-                            <CardTitle className="text-base font-bold">Safety & Reports</CardTitle>
-                            <CardDescription className="text-xs">Community moderation issues</CardDescription>
+                            <CardTitle className="text-base font-bold">Community Reports</CardTitle>
+                            <CardDescription className="text-xs">Resident-reported local issues</CardDescription>
                         </div>
                     </div>
                     {reportCount > 0 ? (
@@ -94,7 +94,7 @@ export function ReportsCard({ communityId: propCommunityId }: { communityId?: st
             <CardFooter className="pt-0">
                 <Button asChild size="sm" variant="outline" className="w-full text-xs font-semibold border-rose-200 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 justify-between">
                     <Link href={`${demoPrefix}/leader/reports`}>
-                        <span>Moderation Center</span>
+                        <span>Reports Management</span>
                         <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                 </Button>
