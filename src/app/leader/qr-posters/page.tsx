@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { doc } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { Loader2 } from 'lucide-react';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { QRPosterStudio } from '@/components/marketing/qr-poster-studio';
@@ -58,6 +58,14 @@ export default function LeaderQRPostersPage() {
     [communityId, db]
   );
   const { data: communityData } = useDoc<any>(communityRef);
+
+  React.useEffect(() => {
+    if (!communityId || typeof window === 'undefined') return;
+    localStorage.setItem(`leader_qr_studio_visited_${communityId}`, 'true');
+    if (db && !isDemo && communityData && !communityData.qrPostersReady) {
+      updateDoc(doc(db, 'communities', communityId), { qrPostersReady: true }).catch(() => {});
+    }
+  }, [communityId, db, isDemo, communityData]);
 
   const communityName =
     impersonating?.communityName ||

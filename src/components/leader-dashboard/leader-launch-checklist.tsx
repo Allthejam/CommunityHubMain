@@ -29,8 +29,48 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { DEFAULT_BUSINESS_PLAN, DEFAULT_STOREFRONT_PLAN } from '@/lib/types/pricing';
+import { getCommunityProfileAction, type CommunityProfile } from '@/lib/actions/communityProfileActions';
+import { getCommunityStripeStatusAction } from '@/lib/actions/stripeActions';
 
 const STANDARD_LEADER_SHARE = 0.7;
+
+function stripHtmlText(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '';
+  return raw
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+}
+
+function isAboutProfilePopulated(profile: CommunityProfile | Record<string, any> | null | undefined): boolean {
+  if (!profile) return false;
+  const hasRichText =
+    stripHtmlText(profile.mainContent).length > 0 ||
+    stripHtmlText(profile.introduction).length > 0 ||
+    stripHtmlText((profile as any).description).length > 0 ||
+    stripHtmlText((profile as any).about).length > 0 ||
+    stripHtmlText((profile as any).overview).length > 0 ||
+    stripHtmlText((profile as any).history).length > 0;
+
+  const hasPhotos = Boolean(
+    profile.bannerImage ||
+      profile.imageOne ||
+      profile.imageTwo ||
+      (profile as any).heroImage
+  );
+
+  const hasTownFacts = Boolean(
+    stripHtmlText(profile.headline).length > 0 &&
+      (profile.population ||
+        profile.area ||
+        profile.yearEstablished ||
+        (Array.isArray(profile.usefulInformation) && profile.usefulInformation.length > 0) ||
+        (Array.isArray(profile.defibrillators) && profile.defibrillators.length > 0) ||
+        (Array.isArray(profile.evChargers) && profile.evChargers.length > 0))
+  );
+
+  return hasRichText || hasPhotos || hasTownFacts;
+}
 
 export function LeaderLaunchChecklist({
   communityId,
@@ -47,11 +87,62 @@ export function LeaderLaunchChecklist({
 }) {
   const db = useFirestore();
 
+  const targetProfileDocId = communityData?.profileId || communityId;
+
   const profileRef = useMemoFirebase(
-    () => (db && communityId ? doc(db, 'community_profiles', communityId) : null),
-    [db, communityId]
+    () => (db && targetProfileDocId ? doc(db, 'community_profiles', targetProfileDocId) : null),
+    [db, targetProfileDocId]
   );
-  const { data: communityProfile } = useDoc<any>(profileRef);
+  const { data: liveCommunityProfile } = useDoc<any>(profileRef);
+
+  const fallbackProfileRef = useMemoFirebase(
+    () =>
+      db && communityId && targetProfileDocId !== communityId
+        ? doc(db, 'community_profiles', communityId)
+        : null,
+    [db, communityId, targetProfileDocId]
+  );
+  const { data: directCommunityProfile } = useDoc<any>(fallbackProfileRef);
+
+  const [serverAboutProfile, setServerAboutProfile] = React.useState<CommunityProfile | null>(null);
+
+  React.useEffect(() => {
+    if (!communityId) {
+      setServerAboutProfile(null);
+      return;
+    }
+    let cancelled = false;
+    getCommunityProfileAction(communityId)
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setServerAboutProfile(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [communityId, communityData?.profileId]);
+
+  const [stripeConnectedLive, setStripeConnectedLive] = React.useState<boolean | null>(null);
+
+  React.useEffect(() => {
+    if (!communityId || !communityData?.stripeAccountId) {
+      setStripeConnectedLive(null);
+      return;
+    }
+    let cancelled = false;
+    getCommunityStripeStatusAction(communityId)
+      .then((res) => {
+        if (!cancelled) {
+          setStripeConnectedLive(Boolean(res.connected || res.detailsSubmitted || res.payoutsEnabled));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [communityId, communityData?.stripeAccountId]);
 
   const businessesQuery = useMemoFirebase(
     () =>
@@ -88,27 +179,43 @@ export function LeaderLaunchChecklist({
 
   const activeBizCount = React.useMemo(() => {
     if (!Array.isArray(communityBusinesses)) return 0;
-    return communityBusinesses.filter((b) =>
-      ['Approved', 'Subscribed'].includes(String(b?.status || ''))
+    return communityBusinesses.filter(
+      (b) => !b?.isUnclaimed && ['Approved', 'Subscribed'].includes(String(b?.status || ''))
     ).length;
   }, [communityBusinesses]);
 
+  const userHomeCommId =
+    userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId;
+  const isUsersOwnHomeCommunity = Boolean(communityId && userHomeCommId === communityId);
+
+  // Step 1: Community boundary polygon saved on communities/{communityId}
   const stepBoundaryDone = Boolean(communityData?.boundary);
-  const stepStripeDone =
-    userProfile?.onboardingCompleted === true ||
-    Boolean(communityData?.stripeAccountId && communityData?.verifiedAt);
-  const stepAboutDone = Boolean(
-    communityProfile?.description ||
-      communityProfile?.about ||
-      communityProfile?.overview ||
-      communityProfile?.heroImage ||
-      communityProfile?.history
+
+  // Step 2: Stripe Connect verified on this community (or completed via leader onboarding for this community)
+  const stepStripeDone = Boolean(
+    (communityData?.stripeAccountId &&
+      (stripeConnectedLive === true ||
+        Boolean(communityData?.verifiedAt) ||
+        (stripeConnectedLive === null && isUsersOwnHomeCommunity && userProfile?.onboardingCompleted === true))) ||
+      (isUsersOwnHomeCommunity && userProfile?.onboardingCompleted === true && Boolean(communityData?.stripeAccountId))
   );
-  const stepQrDone = visitedQrStudio || activeBizCount > 0;
+
+  // Step 3: Town "About" Showcase populated in community_profiles (checking real saved fields)
+  const stepAboutDone =
+    isAboutProfilePopulated(liveCommunityProfile) ||
+    isAboutProfilePopulated(directCommunityProfile) ||
+    isAboutProfilePopulated(serverAboutProfile);
+
+  // Step 4: QR Poster Studio opened/used for this community (Firestore flag, localStorage, or active business signed up)
+  const stepQrDone = Boolean(communityData?.qrPostersReady) || visitedQrStudio || activeBizCount > 0;
+
+  // Step 5: At least 1 claimed & approved/subscribed local business in this community
   const stepFirstBizDone = activeBizCount > 0;
 
   const isTrialWindowActive =
-    userProfile?.onboardingCompleted !== true && Boolean(userProfile?.leaderTrialExpiresAt);
+    isUsersOwnHomeCommunity &&
+    userProfile?.onboardingCompleted !== true &&
+    Boolean(userProfile?.leaderTrialExpiresAt);
 
   const trialDaysLeft = React.useMemo(() => {
     if (!isTrialWindowActive) return null;
