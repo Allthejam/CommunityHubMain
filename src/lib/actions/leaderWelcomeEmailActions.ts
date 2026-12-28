@@ -7,6 +7,7 @@ import { DEFAULT_BUSINESS_PLAN, DEFAULT_STOREFRONT_PLAN } from '@/lib/types/pric
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.my-community-hub.co.uk';
 const STANDARD_LEADER_SHARE_PERCENT = 70;
+const STOREFRONT_LEADER_SHARE_PERCENT = 10;
 
 function extractNames(rawName?: string): { firstName: string; fullName: string } {
   const cleaned = (rawName || '').replace(/[<>"]/g, '').trim();
@@ -54,34 +55,32 @@ async function getLiveSubscriptionPrices(): Promise<{
 }
 
 function buildEarningsTableHtml(businessMonthly: number, storefrontMonthly: number): string {
-  const share = STANDARD_LEADER_SHARE_PERCENT / 100;
+  const listingShare = STANDARD_LEADER_SHARE_PERCENT / 100;
+  const storefrontShare = STOREFRONT_LEADER_SHARE_PERCENT / 100;
 
-  const ex1Gross = 20 * businessMonthly;
-  const ex1Net = Math.round(ex1Gross * share);
-
-  const ex2Gross = 20 * (businessMonthly + storefrontMonthly);
-  const ex2Net = Math.round(ex2Gross * share);
-
-  const ex3Gross = 40 * businessMonthly;
-  const ex3Net = Math.round(ex3Gross * share);
-
-  const ex4Gross = 40 * businessMonthly + 20 * storefrontMonthly;
-  const ex4Net = Math.round(ex4Gross * share);
+  const ex1Net = Math.round(20 * businessMonthly * listingShare);
+  const ex2Net = Math.round(
+    20 * businessMonthly * listingShare + 20 * storefrontMonthly * storefrontShare
+  );
+  const ex3Net = Math.round(40 * businessMonthly * listingShare);
+  const ex4Net = Math.round(
+    40 * businessMonthly * listingShare + 20 * storefrontMonthly * storefrontShare
+  );
 
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; margin: 16px 0; border-radius: 12px; overflow: hidden; border: 1px solid #cbd5e1; font-size: 14px;">
       <thead>
         <tr style="background-color: #0f172a; color: #ffffff; text-align: left;">
           <th style="padding: 12px 14px; font-weight: 700;">Local Hub Milestone</th>
-          <th style="padding: 12px 14px; font-weight: 700;">Your 70% Monthly</th>
-          <th style="padding: 12px 14px; font-weight: 700;">Your 70% Annual</th>
+          <th style="padding: 12px 14px; font-weight: 700;">Your Monthly Share</th>
+          <th style="padding: 12px 14px; font-weight: 700;">Your Annual Share</th>
         </tr>
       </thead>
       <tbody>
         <tr style="background-color: #ffffff; border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 12px 14px; color: #1e293b;">
             <strong>20 Local Businesses</strong><br/>
-            <span style="font-size: 12px; color: #64748b;">20 &times; &pound;${businessMonthly}/mo Directory &amp; Adverts</span>
+            <span style="font-size: 12px; color: #64748b;">20 &times; &pound;${businessMonthly}/mo Listing (70% = &pound;${Math.round(businessMonthly * listingShare)}/ea)</span>
           </td>
           <td style="padding: 12px 14px; font-weight: 800; color: #059669;">&pound;${ex1Net.toLocaleString()}/mo</td>
           <td style="padding: 12px 14px; font-weight: 800; color: #0f172a;">&pound;${(ex1Net * 12).toLocaleString()}/yr</td>
@@ -89,7 +88,7 @@ function buildEarningsTableHtml(businessMonthly: number, storefrontMonthly: numb
         <tr style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 12px 14px; color: #1e293b;">
             <strong>20 Businesses + 20 Storefronts</strong><br/>
-            <span style="font-size: 12px; color: #64748b;">20 &times; (&pound;${businessMonthly} Listing + &pound;${storefrontMonthly} High Street Shop)</span>
+            <span style="font-size: 12px; color: #64748b;">70% of &pound;${businessMonthly} Listings + 10% (&pound;${Math.round(storefrontMonthly * storefrontShare)}/ea) of &pound;${storefrontMonthly} Storefronts</span>
           </td>
           <td style="padding: 12px 14px; font-weight: 800; color: #059669;">&pound;${ex2Net.toLocaleString()}/mo</td>
           <td style="padding: 12px 14px; font-weight: 800; color: #0f172a;">&pound;${(ex2Net * 12).toLocaleString()}/yr</td>
@@ -97,7 +96,7 @@ function buildEarningsTableHtml(businessMonthly: number, storefrontMonthly: numb
         <tr style="background-color: #ffffff; border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 12px 14px; color: #1e293b;">
             <strong>40 Local Businesses</strong><br/>
-            <span style="font-size: 12px; color: #64748b;">40 &times; &pound;${businessMonthly}/mo Directory &amp; Adverts</span>
+            <span style="font-size: 12px; color: #64748b;">40 &times; &pound;${businessMonthly}/mo Directory &amp; Adverts (70%)</span>
           </td>
           <td style="padding: 12px 14px; font-weight: 800; color: #059669;">&pound;${ex3Net.toLocaleString()}/mo</td>
           <td style="padding: 12px 14px; font-weight: 800; color: #0f172a;">&pound;${(ex3Net * 12).toLocaleString()}/yr</td>
@@ -105,7 +104,7 @@ function buildEarningsTableHtml(businessMonthly: number, storefrontMonthly: numb
         <tr style="background-color: #ecfdf5;">
           <td style="padding: 12px 14px; color: #064e3b;">
             <strong>40 Businesses + 20 Storefronts</strong><br/>
-            <span style="font-size: 12px; color: #047857;">40 Listings + 20 Virtual High Street Storefronts</span>
+            <span style="font-size: 12px; color: #047857;">40 Listings (70%) + 20 Storefronts (10%, with 40% to Local Couriers)</span>
           </td>
           <td style="padding: 12px 14px; font-weight: 900; color: #047857; font-size: 15px;">&pound;${ex4Net.toLocaleString()}/mo</td>
           <td style="padding: 12px 14px; font-weight: 900; color: #064e3b; font-size: 15px;">&pound;${(ex4Net * 12).toLocaleString()}/yr</td>
@@ -218,7 +217,7 @@ export async function sendLeaderWelcomeEmailAction(params: {
             3. How You Earn: Standard 70% Revenue Share (Uncapped!)
           </h2>
           <p style="margin: 0 0 12px 0; font-size: 14px; color: #334155;">
-            Local business subscriptions are what keep the platform running and reward your local leadership. You earn a <strong>standard 70% revenue share</strong> on every subscribed business and Virtual High Street storefront in <strong>${escapeHtml(townLabel)}</strong> — with <strong>no upper limit</strong> on how many subscriptions your hub can grow to:
+            Local business subscriptions are what keep the platform running and reward your local leadership. You earn a <strong>standard 70% revenue share</strong> on every subscribed business listing plus <strong>10% on every Virtual High Street storefront</strong> (with 40% funding your local Community Courier pool) in <strong>${escapeHtml(townLabel)}</strong> — with <strong>no upper limit</strong> on how many subscriptions your hub can grow to:
           </p>
 
           ${earningsTableHtml}
@@ -333,7 +332,7 @@ export async function sendLeaderHalfwayReminderEmailAction(params: {
           </div>
 
           <p style="margin: 0 0 12px 0; font-size: 14px;">
-            Completing setup takes just a few minutes and locks in your <strong>standard 70% uncapped revenue share</strong> on every local business and Virtual High Street storefront you bring onto your hub:
+            Completing setup takes just a few minutes and locks in your <strong>uncapped revenue share</strong> (70% on every local business listing + 10% on every Virtual High Street storefront) across your hub:
           </p>
 
           ${earningsTableHtml}

@@ -33,6 +33,7 @@ import { getCommunityProfileAction, type CommunityProfile } from '@/lib/actions/
 import { getCommunityStripeStatusAction } from '@/lib/actions/stripeActions';
 
 const STANDARD_LEADER_SHARE = 0.7;
+const STOREFRONT_LEADER_SHARE = 0.1;
 
 function stripHtmlText(raw?: string | null): string {
   if (!raw || typeof raw !== 'string') return '';
@@ -305,9 +306,13 @@ export function LeaderLaunchChecklist({
       : DEFAULT_STOREFRONT_PLAN.monthlyPrice;
 
   const earn20 = Math.round(20 * bizPrice * STANDARD_LEADER_SHARE);
-  const earn20Store = Math.round(20 * (bizPrice + storePrice) * STANDARD_LEADER_SHARE);
+  const earn20Store = Math.round(
+    20 * bizPrice * STANDARD_LEADER_SHARE + 20 * storePrice * STOREFRONT_LEADER_SHARE
+  );
   const earn40 = Math.round(40 * bizPrice * STANDARD_LEADER_SHARE);
-  const earn40Store20 = Math.round((40 * bizPrice + 20 * storePrice) * STANDARD_LEADER_SHARE);
+  const earn40Store20 = Math.round(
+    40 * bizPrice * STANDARD_LEADER_SHARE + 20 * storePrice * STOREFRONT_LEADER_SHARE
+  );
 
   return (
     <Card className="border-2 border-indigo-500/30 bg-gradient-to-br from-indigo-500/5 via-card to-emerald-500/5 shadow-md overflow-hidden">
@@ -420,7 +425,7 @@ export function LeaderLaunchChecklist({
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 font-bold text-emerald-900 dark:text-emerald-200">
             <TrendingUp className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span>Your Standard 70% Leader Share (No Subscription Limit):</span>
+            <span>Your Leader Share (70% Listings + 10% Storefronts • No Subscription Limit):</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="bg-background/90 text-[11px] font-semibold">
