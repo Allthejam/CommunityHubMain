@@ -110,6 +110,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const communityId = searchParams.get('communityId') || '';
+    const forCalendar = searchParams.get('forCalendar') === '1';
 
     let commData: Record<string, any> = {};
     let alerts: any[] = [];
@@ -192,6 +193,9 @@ export async function GET(request: Request) {
         const govJson = await govRes.json();
         const events: Array<{ title: string; date: string }> = govJson?.[portal.division]?.events || [];
         const todayIso = new Date().toISOString().slice(0, 10);
+        const minDateIso = forCalendar
+          ? new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+          : todayIso;
         const dismissedKeys = new Set<string>(
           Array.isArray(commData?.dismissedBankHolidays) ? commData.dismissedBankHolidays : []
         );
@@ -204,13 +208,13 @@ export async function GET(request: Request) {
 
         upcomingBankHolidays = events
           .filter((e) => {
-            if (e.date < todayIso) return false;
+            if (e.date < minDateIso) return false;
             const key = `${e.date}__${e.title}`;
             if (dismissedKeys.has(key) || overriddenKeys.has(key)) return false;
             if (overrideRanges.some((r) => e.date >= r.start && e.date <= r.end)) return false;
             return true;
           })
-          .slice(0, 12);
+          .slice(0, forCalendar ? 30 : 12);
       }
     } catch {
       upcomingBankHolidays = [];

@@ -1084,7 +1084,14 @@ export default function UserProfilePage() {
                             </Card>
 
                             {/* My Calendar & Personal Schedule */}
-                            <ProfileCalendar userId={userId} communityId={userProfile?.communityId} />
+                            <ProfileCalendar
+                                userId={String(userId)}
+                                communityId={
+                                    (userProfile as any)?.primaryHomeCommunityId ||
+                                    (userProfile as any)?.homeCommunityId ||
+                                    userProfile?.communityId
+                                }
+                            />
 
                             <Card>
                                 <CardHeader>
