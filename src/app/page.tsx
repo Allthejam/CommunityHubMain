@@ -505,7 +505,74 @@ export default function SignInPage() {
         </div>
 
         {/* Semantic Navigation Footer */}
+        <div className="rounded-2xl border bg-card/70 p-4 sm:p-5 text-left space-y-3 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-foreground">
+                Inside My Community Hub — Official Visual Tour &amp; Media Gallery
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Preview our UK digital town square, Virtual High Street storefronts, geofenced town maps, infographics, and Civil Resilience tools.
+              </p>
+            </div>
+            <Link
+              href="/media-gallery"
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline shrink-0"
+            >
+              <span>View Full Visual Gallery</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {[
+              {
+                src: '/images/about/hero.jpg',
+                alt: 'My Community Hub — UK Digital Town Square & Connected Local Community',
+                label: 'Digital Town Square',
+              },
+              {
+                src: '/images/about/highstreet.jpg',
+                alt: 'My Community Hub Virtual High Street — Independent Local Shops & 0% Commission',
+                label: 'Virtual High Street',
+              },
+              {
+                src: '/images/about/geofencing.jpg',
+                alt: 'My Community Hub Interactive UK Town Boundary Map & Live GPS',
+                label: 'Geofenced Town Map',
+              },
+              {
+                src: '/images/about/emergency.jpg',
+                alt: 'My Community Hub Civil & Emergency Resilience Engine (CEAP)',
+                label: 'Civil Resilience',
+              },
+            ].map((vis) => (
+              <Link
+                key={vis.src}
+                href="/media-gallery"
+                className="group relative rounded-xl overflow-hidden border bg-slate-900 aspect-[16/10] block"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={vis.src}
+                  alt={vis.alt}
+                  loading="lazy"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 py-1.5">
+                  <span className="text-[11px] font-bold text-white">
+                    {vis.label}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+
         <nav aria-label="Public Navigation" className="pt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground border-t">
+          <Link href="/media-gallery" className="hover:text-emerald-600 transition-colors font-semibold text-emerald-600 dark:text-emerald-400">
+            Visual &amp; Media Gallery
+          </Link>
           <Link href="/why-not" className="hover:text-emerald-600 transition-colors font-semibold text-emerald-600 dark:text-emerald-400">
             Podcast &amp; Public Q&amp;A
           </Link>

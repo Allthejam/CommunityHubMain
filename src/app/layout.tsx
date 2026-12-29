@@ -15,20 +15,33 @@ import Script from 'next/script'
 export const metadata: Metadata = {
   metadataBase: new URL('https://my-community-hub.co.uk'),
   title: {
-    default: 'Community Hub | Local Business Directory & Community Network',
-    template: '%s | Community Hub',
+    default: 'My Community Hub | UK Digital Town Square, Virtual High Street & Local Directory',
+    template: '%s | My Community Hub',
   },
   description:
-    'Browse verified independent local shops, services, trades, dining, and stays across UK communities. Access local business directories with no login required.',
+    'My Community Hub connects UK towns and villages in one trusted digital town square — 8:00 AM Daily Briefings, Virtual High Street shops, local events, and Civil Resilience with 100% free registration and 0% data harvesting.',
   keywords: [
+    'My Community Hub',
+    'My Community Hub app',
+    'Community Hub UK',
     'local business directory',
     'community hub',
     'find local businesses',
     'independent shops',
     'local trades',
     'uk community directory',
-    'local services',
+    'digital town square UK',
   ],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
   alternates: {
     canonical: 'https://my-community-hub.co.uk',
   },
@@ -59,17 +72,35 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: 'Community Hub | Local Business Directory & Community Network',
+    title: 'My Community Hub | UK Digital Town Square & Local Business Directory',
     description:
-      'Browse verified independent local shops, services, trades, dining, and stays across UK communities. No login required.',
+      'Connect with your town on My Community Hub — verified 8:00 AM Daily Briefings, Virtual High Street shops, local events, and Civil Resilience. 100% free registration, 0% data harvesting.',
     url: 'https://my-community-hub.co.uk',
-    siteName: 'Community Hub',
+    siteName: 'My Community Hub',
     images: [
       {
-        url: 'https://i.postimg.cc/ydfsPkvz/Hublogo512x512.png', // Default image for sharing
+        url: 'https://my-community-hub.co.uk/images/about/hero.jpg',
+        width: 1200,
+        height: 675,
+        alt: 'My Community Hub — UK Digital Town Square connecting local residents, High Street shops, and community councils',
+      },
+      {
+        url: 'https://my-community-hub.co.uk/images/about/highstreet.jpg',
+        width: 1000,
+        height: 600,
+        alt: 'My Community Hub Virtual High Street — independent local businesses & 0% commission shopping',
+      },
+      {
+        url: 'https://my-community-hub.co.uk/images/about/geofencing.jpg',
+        width: 1000,
+        height: 600,
+        alt: 'My Community Hub Interactive UK Town Geofencing Map & Live GPS Locate Me',
+      },
+      {
+        url: 'https://i.postimg.cc/ydfsPkvz/Hublogo512x512.png',
         width: 512,
         height: 512,
-        alt: 'Community Hub Logo',
+        alt: 'My Community Hub Official Emblem',
       },
     ],
     locale: 'en_GB',
@@ -77,10 +108,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Community Hub | Local Business Directory & Community Network',
+    title: 'My Community Hub | UK Digital Town Square & Local Business Directory',
     description:
-      'Browse verified independent local shops, services, trades, dining, and stays across UK communities. No login required.',
-    images: ['https://i.postimg.cc/ydfsPkvz/Hublogo512x512.png'],
+      'Connect with your town on My Community Hub — 100% free registration, 0% data harvesting, and an uncapped 70% local community revenue share.',
+    images: ['https://my-community-hub.co.uk/images/about/hero.jpg'],
   },
 }
 

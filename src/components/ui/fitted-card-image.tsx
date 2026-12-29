@@ -15,7 +15,14 @@ const OPTIMIZED_REMOTE_HOSTS = new Set([
 
 function shouldUseUnoptimized(src: string): boolean {
   if (!src) return true;
-  if (src.startsWith('data:') || src.startsWith('blob:')) return true;
+  if (
+    src.startsWith('data:') ||
+    src.startsWith('blob:') ||
+    src.startsWith('/media/') ||
+    src.startsWith('/api/')
+  ) {
+    return true;
+  }
   if (src.startsWith('/')) return false;
   try {
     const parsed = new URL(src);

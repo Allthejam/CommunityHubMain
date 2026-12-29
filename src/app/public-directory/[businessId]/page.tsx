@@ -87,6 +87,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     `Find contact details, opening hours, and information for ${business.businessName} in ${business.primaryCommunityName || 'Community Hub'}.`;
 
   const canonicalUrl = `https://my-community-hub.co.uk/public-directory/${business.id}`;
+  const rawOgImg = business.bannerImage || business.logoImage || '/images/about/highstreet.jpg';
+  const absoluteOgImg = rawOgImg.startsWith('/')
+    ? `https://my-community-hub.co.uk${rawOgImg}`
+    : rawOgImg;
 
   return {
     title,
@@ -96,11 +100,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       business.businessCategory,
       business.primaryCommunityName || '',
       business.city || '',
+      'My Community Hub',
       'local business',
       'community hub directory',
       'verified local partner',
       'uk community',
     ].filter(Boolean),
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
+    },
     alternates: {
       canonical: canonicalUrl,
     },
@@ -108,16 +123,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description,
       url: canonicalUrl,
-      siteName: 'Community Hub',
+      siteName: 'My Community Hub',
       locale: 'en_GB',
       type: 'profile',
-      images: business.bannerImage || business.logoImage ? [{ url: (business.bannerImage || business.logoImage)! }] : undefined,
+      images: [
+        {
+          url: absoluteOgImg,
+          alt: `${business.businessName} on My Community Hub`,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: business.bannerImage || business.logoImage ? [(business.bannerImage || business.logoImage)!] : undefined,
+      images: [absoluteOgImg],
     },
   };
 }
@@ -155,6 +175,13 @@ export default async function PublicBusinessDetailPage({ params }: PageProps) {
 
   const socialLinks = [business.website, business.socialMedia].filter(Boolean) as string[];
 
+  const rawSchemaImg = business.bannerImage || business.logoImage || '';
+  const absoluteSchemaImg = rawSchemaImg
+    ? rawSchemaImg.startsWith('/')
+      ? `https://my-community-hub.co.uk${rawSchemaImg}`
+      : rawSchemaImg
+    : undefined;
+
   const schemaData = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -166,7 +193,7 @@ export default async function PublicBusinessDetailPage({ params }: PageProps) {
         url: canonicalUrl,
         telephone: business.isLive ? (business.phone || undefined) : undefined,
         email: business.isLive ? (business.contactEmail || undefined) : undefined,
-        image: business.bannerImage || business.logoImage || undefined,
+        image: absoluteSchemaImg,
         priceRange: '££',
         currenciesAccepted: 'GBP',
         areaServed: {

@@ -4,9 +4,30 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
+        userAgent: 'Googlebot-Image',
+        allow: [
+          '/media/',
+          '/media-gallery',
+          '/media-gallery/',
+          '/images/',
+          '/marketing/',
+          '/showcase',
+          '/public-directory',
+          '/businesses/',
+          '/',
+        ],
+      },
+      {
         userAgent: '*',
         allow: [
           '/',
+          '/media/',
+          '/media-gallery',
+          '/media-gallery/',
+          '/images/',
+          '/marketing/',
+          '/why-not',
+          '/listen/',
           '/login',
           '/signup',
           '/signup/',
@@ -43,4 +64,3 @@ export default function robots(): MetadataRoute.Robots {
     sitemap: 'https://my-community-hub.co.uk/sitemap.xml',
   };
 }
-

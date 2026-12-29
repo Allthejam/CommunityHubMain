@@ -4,6 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { getAuth } from 'firebase-admin/auth';
 import { initializeAdminApp } from "@/firebase/admin-app";
 import { businesses as mockBusinesses } from "@/lib/mock-data";
+import {
+  toBusinessSeoImageUrl,
+  toPartnerSeoImageUrl,
+} from "@/lib/seo/public-media-seo";
 
 export type PublicBusinessSummary = {
   id: string;
@@ -162,7 +166,12 @@ function normalizeAdvertDoc(id: string, data: any): PublicBusinessDetail | null 
     : (data.fullDescription ? data.fullDescription.replace(/<[^>]*>/g, '').substring(0, 140).trim() + '...' : 'Verified platform partner offering quality services and exclusive community benefits.');
 
   const targetUrl = data.websiteLink || data.link || data.websiteUrl || data.url || (data.emailAddress ? `mailto:${data.emailAddress}` : null);
-  const imageUrl = typeof data.image === 'string' ? data.image : (data.image?.imageUrl || data.logo?.imageUrl || data.logoImage || null);
+  const rawImageUrl = typeof data.image === 'string' ? data.image : (data.image?.imageUrl || data.logo?.imageUrl || data.logoImage || null);
+  const seoPartnerImg = toPartnerSeoImageUrl({
+    advertId: String(id),
+    headline,
+    rawImage: rawImageUrl,
+  });
 
   return {
     id: String(id),
@@ -173,8 +182,8 @@ function normalizeAdvertDoc(id: string, data: any): PublicBusinessDetail | null 
     pageTwoIntro: 'About Our Partnership',
     pageTwoContent: [],
     pageThreeContent: '',
-    logoImage: imageUrl,
-    bannerImage: imageUrl,
+    logoImage: seoPartnerImg,
+    bannerImage: seoPartnerImg,
     primaryCommunityName: 'National Partner',
     primaryCommunityId: 'platform-partner',
     country: data.targetCountries?.[0] || 'United Kingdom',
@@ -232,17 +241,34 @@ function normalizeBusinessDoc(
   const isPlatformCreated = data.isPlatformCreated === true || data.createdBy === 'platform' || data.ownerId === 'platform';
   const isUnclaimed = (data.isUnclaimed === true || isPlatformCreated) && data.claimed !== true && data.ownerId === 'platform';
 
+  const resolvedName = data.businessName || data.name || 'Local Business';
+  const resolvedComm = commName || primaryAddress?.city || data.city || null;
+  const seoLogo = toBusinessSeoImageUrl({
+    businessId: String(id),
+    businessName: resolvedName,
+    communityName: resolvedComm,
+    rawImage: data.logoImage || null,
+    kind: 'business-logo',
+  });
+  const seoBanner = toBusinessSeoImageUrl({
+    businessId: String(id),
+    businessName: resolvedName,
+    communityName: resolvedComm,
+    rawImage: data.bannerImage || null,
+    kind: 'business-banner',
+  });
+
   return {
     id: String(id),
-    businessName: data.businessName || data.name || 'Local Business',
+    businessName: resolvedName,
     businessCategory: data.businessCategory || 'general',
     shortDescription: data.shortDescription || data.description || '',
     longDescription: data.longDescription || data.description || '',
     pageTwoIntro: data.pageTwoIntro || '',
     pageTwoContent: Array.isArray(data.pageTwoContent) ? data.pageTwoContent : [],
     pageThreeContent: data.pageThreeContent || '',
-    logoImage: data.logoImage || null,
-    bannerImage: data.bannerImage || null,
+    logoImage: seoLogo,
+    bannerImage: seoBanner,
     imageAlt: data.imageAlt || data.coverImageAlt || null,
     coverImageAlt: data.coverImageAlt || data.imageAlt || null,
     primaryCommunityName: commName || primaryAddress?.city || data.city || null,
