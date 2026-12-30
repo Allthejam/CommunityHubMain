@@ -83,7 +83,7 @@ import {
 } from "@/lib/actions/jobActions";
 import { useToast } from "@/hooks/use-toast";
 import { useCommunityNetwork } from "@/hooks/use-community-network";
-import { CommunityNetworkScopeBar, NetworkOriginBadge } from "@/components/community-network-banner";
+import { CommunityNetworkScopeBar, NetworkOriginBadge, CollectiveCommunityFilterBar } from "@/components/community-network-banner";
 
 
 type Job = {
@@ -129,7 +129,12 @@ export default function JobsPage() {
   const demoPrefix = isDemo ? '/demo' : '';
 
   const communityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || (isDemo ? '9ayHMyZf4SRw2gof1AM9' : null);
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId);
+  const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
 
   const [isDeleting, setIsDeleting] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState<string>('vacancies');
@@ -286,8 +291,29 @@ export default function JobsPage() {
   const activeRawJobs = isDemo ? demoJobs : mergedLiveJobs;
   const activeRawSeekers = isDemo ? demoSeekers : mergedLiveSeekers;
 
-  const jobs = React.useMemo(() => activeRawJobs?.filter(filterExpired) || [], [activeRawJobs, filterExpired]);
-  const seekers = React.useMemo(() => activeRawSeekers?.filter(filterExpired) || [], [activeRawSeekers, filterExpired]);
+  const allUnfilteredJobs = React.useMemo(() => activeRawJobs?.filter(filterExpired) || [], [activeRawJobs, filterExpired]);
+  const allUnfilteredSeekers = React.useMemo(() => activeRawSeekers?.filter(filterExpired) || [], [activeRawSeekers, filterExpired]);
+
+  const communityItemCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    const source = activeTab === 'seekers' ? allUnfilteredSeekers : allUnfilteredJobs;
+    for (const item of source) {
+      if (item.communityId) {
+        counts[item.communityId] = (counts[item.communityId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [activeTab, allUnfilteredJobs, allUnfilteredSeekers]);
+
+  const jobs = React.useMemo(() => {
+    if (!isCollectiveView || selectedCommunityIds.length === 0) return allUnfilteredJobs;
+    return allUnfilteredJobs.filter((j) => j.communityId && selectedCommunityIds.includes(j.communityId));
+  }, [allUnfilteredJobs, isCollectiveView, selectedCommunityIds]);
+
+  const seekers = React.useMemo(() => {
+    if (!isCollectiveView || selectedCommunityIds.length === 0) return allUnfilteredSeekers;
+    return allUnfilteredSeekers.filter((s) => s.communityId && selectedCommunityIds.includes(s.communityId));
+  }, [allUnfilteredSeekers, isCollectiveView, selectedCommunityIds]);
 
   const handleDeleteJob = async (id: string) => {
     setIsDeleting(id);
@@ -416,6 +442,15 @@ export default function JobsPage() {
 
       <CommunityNetworkScopeBar communityId={communityId} />
 
+      <CollectiveCommunityFilterBar
+        isCollectiveView={isCollectiveView}
+        networkName={networkName}
+        memberCommunities={memberCommunities}
+        selectedCommunityIds={selectedCommunityIds}
+        onChangeSelectedCommunityIds={setSelectedCommunityIds}
+        itemCountsByCommunityId={communityItemCounts}
+      />
+
       <Alert className="border-amber-500/30 bg-amber-500/5">
         <AlertTriangle className="h-4 w-4 text-amber-600" />
         <AlertTitle className="text-amber-700 dark:text-amber-400">Please Note: 28-Day Listing Duration</AlertTitle>
@@ -483,7 +518,7 @@ export default function JobsPage() {
                                     <TableCell className="block md:table-cell" data-label="Job Title">
                                         <div className="flex items-center gap-1.5 flex-wrap">
                                           <span className="font-medium">{job.title}</span>
-                                          <NetworkOriginBadge communityName={getCommunityName(job.communityId)} show={isCollectiveView} />
+                                          <NetworkOriginBadge communityName={getCommunityLocatedLabel(job.communityId)} show={isCollectiveView} />
                                         </div>
                                     </TableCell>
                                     <TableCell className="block md:table-cell" data-label="Company">{job.company}</TableCell>
@@ -591,7 +626,7 @@ export default function JobsPage() {
                                 <TableCell className="block md:table-cell font-medium" data-label="Name">
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span>{seeker.name}</span>
-                                      <NetworkOriginBadge communityName={getCommunityName(seeker.communityId)} show={isCollectiveView} />
+                                      <NetworkOriginBadge communityName={getCommunityLocatedLabel(seeker.communityId)} show={isCollectiveView} />
                                     </div>
                                 </TableCell>
                                 <TableCell className="block md:table-cell text-muted-foreground" data-label="Profile Summary">

@@ -19,6 +19,7 @@ import { differenceInDays } from 'date-fns';
 import { shuffleArray } from '@/lib/utils';
 import { accommodationCategories } from '@/lib/categories';
 import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { NetworkOriginBadge } from '@/components/community-network-banner';
 
 type Business = {
   id: string;
@@ -79,7 +80,13 @@ const OpeningHours = ({ hours }: { hours: Business['openingHours'] }) => {
     )
 }
 
-const BusinessDialogContent = ({ business }: { business: Business }) => (
+const BusinessDialogContent = ({
+    business,
+    originLocationLabel,
+}: {
+    business: Business;
+    originLocationLabel?: string | null;
+}) => (
     <>
         <DialogHeader className="p-6 pb-2">
             <div className="flex items-center gap-4">
@@ -93,7 +100,10 @@ const BusinessDialogContent = ({ business }: { business: Business }) => (
                 </div>
                 <div className="flex-1">
                     <DialogTitle className="text-2xl">{business.businessName}</DialogTitle>
-                    {business.businessCategory && <Badge variant="outline">{business.businessCategory.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' & ')}</Badge>}
+                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                        {business.businessCategory && <Badge variant="outline">{business.businessCategory.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' & ')}</Badge>}
+                        <NetworkOriginBadge communityName={originLocationLabel} />
+                    </div>
                 </div>
             </div>
         </DialogHeader>
@@ -143,7 +153,7 @@ export function LocalBusinessesFeed({ communityId }: { communityId: string | nul
 
   const communityRef = useMemoFirebase(() => (communityId ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityRef);
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId, communityData);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId, communityData);
   
   const businessesQuery = useMemoFirebase(() => {
     if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
@@ -312,12 +322,15 @@ export function LocalBusinessesFeed({ communityId }: { communityId: string | nul
                         <div className="h-full">
                             <BusinessCard
                               business={business as any}
-                              originCommunityName={isCollectiveView ? getCommunityName(business.primaryCommunityId) : null}
+                              originCommunityName={isCollectiveView ? getCommunityLocatedLabel(business.primaryCommunityId) : null}
                             />
                         </div>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-md p-0">
-                        <BusinessDialogContent business={business as any} />
+                        <BusinessDialogContent
+                          business={business as any}
+                          originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(business.primaryCommunityId) : null}
+                        />
                     </DialogContent>
                 </Dialog>
             ))}

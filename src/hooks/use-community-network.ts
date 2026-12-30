@@ -1,9 +1,22 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { doc, collection, query, onSnapshot, QueryConstraint } from 'firebase/firestore';
+import {
+  doc,
+  collection,
+  query,
+  where,
+  documentId,
+  getDocs,
+  onSnapshot,
+  QueryConstraint,
+} from 'firebase/firestore';
 import { useFirestore, useDoc, useMemoFirebase, useUser } from '@/firebase';
 import { ensureStrictInviteAcceptanceAction } from '@/lib/actions/communityNetworkActions';
+import {
+  formatCommunityLocatedLabel,
+  formatCommunityShortTitle,
+} from '@/lib/community-settlement';
 
 export const COLLECTIVE_NETWORK_STORAGE_KEY = 'collectiveNetworkViewId';
 export const COLLECTIVE_NETWORK_EVENT = 'community-network-view-change';
@@ -12,6 +25,7 @@ export type CompactNetworkMember = {
   id: string;
   name: string;
   region?: string;
+  settlementType?: string;
   provisionalByAdmin?: boolean;
 };
 
@@ -75,7 +89,7 @@ export function useCommunityNetwork(communityId?: string | null, preloadedCommun
     }
   }, [networkId]);
 
-  const memberCommunities: CompactNetworkMember[] = useMemo(() => {
+  const rawMemberCommunities: CompactNetworkMember[] = useMemo(() => {
     const rawMembers = communityData?.communityNetworkMembers;
     if (Array.isArray(rawMembers) && rawMembers.length > 0) {
       return rawMembers.filter((m: any) => m && m.id);
@@ -91,18 +105,83 @@ export function useCommunityNetwork(communityId?: string | null, preloadedCommun
   }, [communityData, communityId]);
 
   const memberCommunityIds: string[] = useMemo(() => {
-    const ids = memberCommunities.map((m) => m.id).filter(Boolean);
+    const ids = rawMemberCommunities.map((m) => m.id).filter(Boolean);
     if (communityId && networkId && !ids.includes(communityId)) {
       ids.unshift(communityId);
     }
     return ids.slice(0, 15);
-  }, [memberCommunities, communityId, networkId]);
+  }, [rawMemberCommunities, communityId, networkId]);
+
+  // Fetch live settlementType & name ONLY for the accepted member communities in this network (max 15)
+  const [liveMemberMeta, setLiveMemberMeta] = useState<
+    Record<string, { name?: string; settlementType?: string }>
+  >({});
+
+  const memberIdsKey = useMemo(() => [...memberCommunityIds].sort().join(','), [memberCommunityIds]);
+
+  useEffect(() => {
+    const ids = memberIdsKey ? memberIdsKey.split(',').filter(Boolean) : [];
+    if (!db || ids.length < 2) return;
+    let cancelled = false;
+
+    const loadMeta = async () => {
+      try {
+        const chunks: string[][] = [];
+        for (let i = 0; i < ids.length; i += 10) {
+          chunks.push(ids.slice(i, i + 10));
+        }
+        const snaps = await Promise.all(
+          chunks.map((chunk) =>
+            getDocs(query(collection(db, 'communities'), where(documentId(), 'in', chunk)))
+          )
+        );
+        if (cancelled) return;
+        const nextMeta: Record<string, { name?: string; settlementType?: string }> = {};
+        snaps.forEach((snap) => {
+          snap.docs.forEach((d) => {
+            const cData = d.data() || {};
+            nextMeta[d.id] = {
+              name: cData.name || undefined,
+              settlementType: cData.settlementType || '',
+            };
+          });
+        });
+        setLiveMemberMeta(nextMeta);
+      } catch {
+        // Ignore transient offline errors; embedded communityNetworkMembers acts as fallback
+      }
+    };
+
+    loadMeta();
+    return () => {
+      cancelled = true;
+    };
+  }, [db, memberIdsKey]);
+
+  const memberCommunities: CompactNetworkMember[] = useMemo(() => {
+    return rawMemberCommunities.map((m) => {
+      const live = liveMemberMeta[m.id];
+      const isSelf = m.id === communityId;
+      return {
+        ...m,
+        name: live?.name || (isSelf && communityData?.name ? communityData.name : m.name),
+        settlementType:
+          live?.settlementType !== undefined
+            ? live.settlementType
+            : isSelf && communityData?.settlementType
+              ? communityData.settlementType
+              : m.settlementType || '',
+      };
+    });
+  }, [rawMemberCommunities, liveMemberMeta, communityId, communityData?.name, communityData?.settlementType]);
 
   // A collective group view makes sense whenever the community is linked with at least 1 other community (>= 2 total)
   const isInNetwork = Boolean(networkId && networkName && memberCommunityIds.length >= 2);
 
   // Collective view is ONLY active when the user toggled THIS community's networkId
-  const isCollectiveView = Boolean(isInNetwork && networkId && activeCollectiveNetworkId === networkId);
+  const isCollectiveView = Boolean(
+    isInNetwork && networkId && activeCollectiveNetworkId === networkId
+  );
 
   const effectiveCommunityIds: string[] = useMemo(() => {
     if (isCollectiveView && memberCommunityIds.length > 0) {
@@ -111,23 +190,59 @@ export function useCommunityNetwork(communityId?: string | null, preloadedCommun
     return communityId ? [communityId] : [];
   }, [isCollectiveView, memberCommunityIds, communityId]);
 
-  const memberNameMap = useMemo(() => {
-    const map = new Map<string, string>();
+  const memberLookupMap = useMemo(() => {
+    const map = new Map<string, { name: string; settlementType: string }>();
     memberCommunities.forEach((m) => {
-      if (m.id && m.name) map.set(m.id, m.name);
+      if (m.id && m.name) {
+        map.set(m.id, { name: m.name, settlementType: m.settlementType || '' });
+      }
     });
     if (communityId && communityData?.name) {
-      map.set(communityId, communityData.name);
+      map.set(communityId, {
+        name: communityData.name,
+        settlementType:
+          liveMemberMeta[communityId]?.settlementType ?? communityData.settlementType ?? '',
+      });
     }
     return map;
-  }, [memberCommunities, communityId, communityData?.name]);
+  }, [memberCommunities, communityId, communityData?.name, communityData?.settlementType, liveMemberMeta]);
 
+  /**
+   * Raw community name, e.g. "Grantown On Spey"
+   */
   const getCommunityName = useCallback(
     (targetId?: string | null): string | null => {
       if (!targetId) return null;
-      return memberNameMap.get(targetId) || null;
+      return memberLookupMap.get(targetId)?.name || null;
     },
-    [memberNameMap]
+    [memberLookupMap]
+  );
+
+  /**
+   * Short titled name, e.g. "Town of Grantown On Spey" (or "Grantown On Spey" if unset)
+   */
+  const getCommunityShortTitle = useCallback(
+    (targetId?: string | null): string | null => {
+      if (!targetId) return null;
+      const entry = memberLookupMap.get(targetId);
+      if (!entry) return null;
+      return formatCommunityShortTitle(entry.name, entry.settlementType);
+    },
+    [memberLookupMap]
+  );
+
+  /**
+   * Full personal card label, e.g. "Located in the Town of Grantown On Spey"
+   * (or "Located in Grantown On Spey" if settlementType is unset)
+   */
+  const getCommunityLocatedLabel = useCallback(
+    (targetId?: string | null): string | null => {
+      if (!targetId) return null;
+      const entry = memberLookupMap.get(targetId);
+      if (!entry) return null;
+      return formatCommunityLocatedLabel(entry.name, entry.settlementType);
+    },
+    [memberLookupMap]
   );
 
   const otherCommunities = useMemo(
@@ -154,6 +269,7 @@ export function useCommunityNetwork(communityId?: string | null, preloadedCommun
 
   return {
     activeCommunityName: (communityData?.name as string) || '',
+    activeSettlementType: (communityData?.settlementType as string) || '',
     isInNetwork,
     networkId,
     networkName,
@@ -164,6 +280,8 @@ export function useCommunityNetwork(communityId?: string | null, preloadedCommun
     isCollectiveView,
     effectiveCommunityIds,
     getCommunityName,
+    getCommunityShortTitle,
+    getCommunityLocatedLabel,
     enableCollectiveView,
     disableCollectiveView,
     toggleCollectiveView,
@@ -183,7 +301,7 @@ export function useMultiCommunitySubcollection<T = any>(
   refreshNonce: number = 0
 ) {
   const db = useFirestore();
-  const { user, isUserLoading } = useUser();
+  const { isUserLoading } = useUser();
   const [data, setData] = useState<(T & { id: string; communityId: string })[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [hasPermissionError, setHasPermissionError] = useState<boolean>(false);
@@ -191,8 +309,6 @@ export function useMultiCommunitySubcollection<T = any>(
   const idsKey = useMemo(() => [...communityIds].filter(Boolean).sort().join(','), [communityIds]);
 
   useEffect(() => {
-    // Wait for Firebase Auth to finish restoring user session before attaching subcollection listeners
-    // (otherwise rules with `allow read: if isSignedIn()` reject the listener permanently on mount!)
     if (isUserLoading) {
       setIsLoading(true);
       return;
@@ -250,9 +366,9 @@ export function useMultiCommunitySubcollection<T = any>(
     });
 
     return () => {
-      unsubs.forEach((u) => u());
+      unsubs.forEach((unsub) => unsub());
     };
-  }, [db, idsKey, subcollectionName, enabled, isUserLoading, user?.uid, refreshNonce]);
+  }, [db, idsKey, subcollectionName, enabled, isUserLoading, refreshNonce]);
 
   return { data, isLoading, hasPermissionError };
 }

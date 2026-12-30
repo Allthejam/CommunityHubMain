@@ -17,7 +17,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 import { getLostAndFoundAction, getLostAndFoundForCommunitiesAction } from '@/lib/actions/lostAndFoundActions';
 import { useCommunityNetwork } from '@/hooks/use-community-network';
-import { CommunityNetworkScopeBar } from '@/components/community-network-banner';
+import { CommunityNetworkScopeBar, CollectiveCommunityFilterBar } from '@/components/community-network-banner';
 
 type Item = Omit<LeaderItem, 'date'> & {
     date: any;
@@ -74,7 +74,12 @@ export function LostAndFoundContent() {
   const userProfileRef = useMemoFirebase(() => (user ? doc(db, 'users', user.uid) : null), [user, db]);
   const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
   const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId);
+  const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
   
   const [demoItems, setDemoItems] = React.useState<Item[]>([]);
   const [demoLoading, setDemoLoading] = React.useState(false);
@@ -227,12 +232,27 @@ export function LostAndFoundContent() {
     });
   }, [isDemo, demoItems, serverFetchedItems, rawCommunityItems, user?.uid]);
 
+  const communityItemCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of allItems || []) {
+      if (item.communityId) {
+        counts[item.communityId] = (counts[item.communityId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [allItems]);
+
+  const filteredItems = React.useMemo(() => {
+    if (!isCollectiveView || selectedCommunityIds.length === 0) return allItems;
+    return (allItems || []).filter((item) => item.communityId && selectedCommunityIds.includes(item.communityId));
+  }, [allItems, isCollectiveView, selectedCommunityIds]);
+
   const loading = isDemo
     ? demoLoading
     : (isUserLoading || profileLoading || activeLoading || serverLoading) && allItems.length === 0;
 
-  const lostPosts = allItems?.filter(item => item.type === 'lost').map(item => itemToPost(item, isCollectiveView ? getCommunityName(item.communityId) : null)) || [];
-  const foundPosts = allItems?.filter(item => item.type === 'found').map(item => itemToPost(item, isCollectiveView ? getCommunityName(item.communityId) : null)) || [];
+  const lostPosts = filteredItems?.filter(item => item.type === 'lost').map(item => itemToPost(item, isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null)) || [];
+  const foundPosts = filteredItems?.filter(item => item.type === 'found').map(item => itemToPost(item, isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null)) || [];
 
   return (
     <div className="space-y-8">
@@ -302,6 +322,15 @@ export function LostAndFoundContent() {
       </div>
 
       <CommunityNetworkScopeBar communityId={communityId} />
+
+      <CollectiveCommunityFilterBar
+        isCollectiveView={isCollectiveView}
+        networkName={networkName}
+        memberCommunities={memberCommunities}
+        selectedCommunityIds={selectedCommunityIds}
+        onChangeSelectedCommunityIds={setSelectedCommunityIds}
+        itemCountsByCommunityId={communityItemCounts}
+      />
 
       <Alert className="bg-amber-50/50 border-amber-200/60 dark:bg-amber-950/20 dark:border-amber-900/50">
         <Info className="h-4 w-4 text-amber-600 dark:text-amber-400" />

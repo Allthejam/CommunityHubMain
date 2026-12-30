@@ -16,7 +16,7 @@ import { UpcomingEventsFeed } from '@/components/upcoming-events-feed';
 import { CommunityNoticeboardCarousel } from '@/components/community-noticeboard-carousel';
 import { RoadworksNoticeboard } from '@/components/roadworks-noticeboard';
 import { useCommunityNetwork } from '@/hooks/use-community-network';
-import { CommunityNetworkScopeBar } from '@/components/community-network-banner';
+import { CommunityNetworkScopeBar, CollectiveCommunityFilterBar } from '@/components/community-network-banner';
 
 export default function FeedPage() {
   const { user, isUserLoading } = useUser();
@@ -33,7 +33,12 @@ export default function FeedPage() {
   const communityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : (visitedId || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
   const communityDocRef = useMemoFirebase(() => (communityId && db ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData } = useDoc(communityDocRef);
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId, communityData);
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId, communityData);
+  const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
 
   // Listen to local browser posts in demo mode
   React.useEffect(() => {
@@ -177,7 +182,7 @@ export default function FeedPage() {
                   videoUrl: post.videoUrl || null,
                   likedBy: post.likedBy || [],
                   communityId: resolvedCommId,
-                  originCommunityName: scopeIds.length > 1 ? getCommunityName(resolvedCommId) : null,
+                  originCommunityName: null,
                   commentCount: post.commentCount || 0,
                   likes: post.likes || (post.likedBy?.length || 0),
                   _sortMs: getRawSortMs(post.createdAt),
@@ -194,7 +199,7 @@ export default function FeedPage() {
                   content: raw.content || '',
                   timestamp: 'just now',
                   communityId: resolvedCommId,
-                  originCommunityName: scopeIds.length > 1 ? getCommunityName(resolvedCommId) : null,
+                  originCommunityName: null,
                   likes: 0,
                   comments: 0,
                   likedBy: [],
@@ -226,18 +231,42 @@ export default function FeedPage() {
     return () => {
       unsubs.forEach((u: () => void) => u());
     };
-  }, [scopeIdsKey, db, getCommunityName, isUserLoading, user?.uid]);
+  }, [scopeIdsKey, db, isUserLoading, user?.uid]);
 
   const allPosts = React.useMemo(() => {
     const merged = [...localDemoPosts, ...posts];
     const seen = new Set<string>();
-    return merged.filter(p => {
+    const unique: Post[] = [];
+    for (const p of merged) {
       const id = String(p.id);
-      if (seen.has(id)) return false;
+      if (seen.has(id)) continue;
       seen.add(id);
-      return true;
+      unique.push({
+        ...p,
+        originCommunityName: isCollectiveView ? getCommunityLocatedLabel((p as any).communityId) : null,
+      } as Post);
+    }
+    return unique;
+  }, [localDemoPosts, posts, isCollectiveView, getCommunityLocatedLabel]);
+
+  const communityItemCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of allPosts) {
+      const cid = (p as any).communityId;
+      if (cid) {
+        counts[cid] = (counts[cid] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [allPosts]);
+
+  const visiblePosts = React.useMemo(() => {
+    if (!isCollectiveView || selectedCommunityIds.length === 0) return allPosts;
+    return allPosts.filter((p) => {
+      const cid = (p as any).communityId;
+      return cid && selectedCommunityIds.includes(cid);
     });
-  }, [localDemoPosts, posts]);
+  }, [allPosts, isCollectiveView, selectedCommunityIds]);
   
   const platformAnnouncementsQuery = useMemoFirebase(() => {
       if (!db) return null;
@@ -294,8 +323,16 @@ export default function FeedPage() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl px-4 md:px-0">
             Community Feed
           </h1>
-          <div className="px-4 md:px-0">
+          <div className="px-4 md:px-0 space-y-3">
             <CommunityNetworkScopeBar communityId={communityId} />
+            <CollectiveCommunityFilterBar
+              isCollectiveView={isCollectiveView}
+              networkName={networkName}
+              memberCommunities={memberCommunities}
+              selectedCommunityIds={selectedCommunityIds}
+              onChangeSelectedCommunityIds={setSelectedCommunityIds}
+              itemCountsByCommunityId={communityItemCounts}
+            />
           </div>
           <div className="px-4 md:px-0">
             <CreatePostForm communityId={communityId} />
@@ -305,14 +342,18 @@ export default function FeedPage() {
               <div className="flex justify-center items-center h-48">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
               </div>
-            ) : allPosts && allPosts.length > 0 ? (
-              allPosts.map((post) => (
+            ) : visiblePosts && visiblePosts.length > 0 ? (
+              visiblePosts.map((post) => (
                 <PostCard key={post.id} post={post} />
               ))
             ) : (
               <div className="text-center py-12">
-                <h3 className="text-lg font-semibold">No posts yet</h3>
-                <p className="text-muted-foreground">Be the first to share something with your community!</p>
+                <h3 className="text-lg font-semibold">No posts found</h3>
+                <p className="text-muted-foreground">
+                  {selectedCommunityIds.length > 0
+                    ? 'No posts match the selected community filter yet.'
+                    : 'Be the first to share something with your community!'}
+                </p>
               </div>
             )}
           </div>

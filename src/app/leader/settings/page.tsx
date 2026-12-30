@@ -38,6 +38,8 @@ import { resignAsPresidentAction } from '@/lib/actions/userActions';
 import { appointCommunityCourierAction, unappointCommunityCourierAction } from "@/lib/actions/courierActions";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { getDropdownOptions } from "@/lib/actions/dropdownActions";
+import { updateCommunitySettlementTypeAction } from "@/lib/actions/communityNetworkActions";
+import { COMMUNITY_SETTLEMENT_OPTIONS, formatCommunityLocatedLabel } from "@/lib/community-settlement";
 
 const CommunityBoundaryMap = dynamic(() => import("@/components/community-boundary-map"), {
   ssr: false,
@@ -308,6 +310,8 @@ function PlatformSettingsContent() {
   const [selectedLiaisonId, setSelectedLiaisonId] = React.useState<string>("");
   const [centralAddressInput, setCentralAddressInput] = React.useState<string>("");
   const [isSavingCentralAddress, setIsSavingCentralAddress] = React.useState(false);
+  const [settlementTypeInput, setSettlementTypeInput] = React.useState<string>("none");
+  const [isSavingSettlementType, setIsSavingSettlementType] = React.useState(false);
   
   React.useEffect(() => {
     setIsClient(true);
@@ -343,7 +347,37 @@ function PlatformSettingsContent() {
     if (communityDocData?.centralAddress) {
       setCentralAddressInput(communityDocData.centralAddress);
     }
-  }, [communityDocData?.centralAddress]);
+    if (communityDocData?.settlementType !== undefined) {
+      setSettlementTypeInput(communityDocData.settlementType || "none");
+    }
+  }, [communityDocData?.centralAddress, communityDocData?.settlementType]);
+
+  const handleSaveSettlementType = async () => {
+    if (!communityId || !user?.uid) return;
+    setIsSavingSettlementType(true);
+    try {
+      const res = await updateCommunitySettlementTypeAction({
+        communityId,
+        userId: user.uid,
+        settlementType: settlementTypeInput,
+      });
+      if (res.success) {
+        const preview = formatCommunityLocatedLabel(communityName, settlementTypeInput);
+        toast({
+          title: "Community Classification Saved",
+          description: `Items from ${communityName} will now display "${preview}".`,
+        });
+      } else {
+        toast({
+          title: "Could not save classification",
+          description: res.error || "Please try again.",
+          variant: "destructive",
+        });
+      }
+    } finally {
+      setIsSavingSettlementType(false);
+    }
+  };
 
   const handleSaveCentralAddress = async () => {
     if (!communityId || !db || !centralAddressInput.trim()) return;
@@ -879,6 +913,65 @@ function PlatformSettingsContent() {
             </AlertDescription>
           </Alert>
         )}
+
+        <Card className="border-teal-500/30 bg-gradient-to-r from-teal-50/50 via-card to-emerald-50/30 dark:from-teal-950/20 dark:via-card dark:to-emerald-950/15 shadow-xs">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPinned className="h-5 w-5 text-teal-600 dark:text-teal-400" />
+              Community Identity &amp; Classification
+            </CardTitle>
+            <CardDescription>
+              Choose how <strong>{communityName}</strong> is described across cards and collective community networks (for example, <em>&ldquo;Located in the Town of {communityName}&rdquo;</em> or <em>&ldquo;Located in the Village of {communityName}&rdquo;</em>).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+              <div className="space-y-2">
+                <Label htmlFor="settlement-type-select">Community Classification</Label>
+                <Select value={settlementTypeInput} onValueChange={setSettlementTypeInput}>
+                  <SelectTrigger id="settlement-type-select" className="bg-background">
+                    <SelectValue placeholder="Choose classification (Town, Village, City...)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COMMUNITY_SETTLEMENT_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="rounded-xl border border-teal-300/60 dark:border-teal-800 bg-background/80 p-3 space-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
+                  Live Card Badge Preview
+                </span>
+                <span className="inline-flex items-center rounded-full border text-xs font-bold px-2.5 py-1 gap-1.5 bg-teal-50 text-teal-800 border-teal-300 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-700">
+                  <MapPinned className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <span>{formatCommunityLocatedLabel(communityName, settlementTypeInput)}</span>
+                </span>
+              </div>
+            </div>
+          </CardContent>
+          <CardFooter className="flex items-center justify-between gap-3 flex-wrap border-t pt-4">
+            <p className="text-xs text-muted-foreground">
+              Automatically syncs with any Collective Community Network that {communityName} belongs to.
+            </p>
+            <Button
+              type="button"
+              onClick={handleSaveSettlementType}
+              disabled={isSavingSettlementType}
+              className="bg-teal-600 hover:bg-teal-700 text-white font-semibold"
+            >
+              {isSavingSettlementType ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="mr-2 h-4 w-4" />
+              )}
+              Save Classification
+            </Button>
+          </CardFooter>
+        </Card>
         
         <Card>
             <CardHeader>

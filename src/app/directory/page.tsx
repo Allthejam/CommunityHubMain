@@ -22,7 +22,7 @@ import { accommodationCategories } from "@/lib/categories";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useCommunityNetwork } from "@/hooks/use-community-network";
-import { CommunityNetworkScopeBar, NetworkOriginBadge } from "@/components/community-network-banner";
+import { CommunityNetworkScopeBar, NetworkOriginBadge, CollectiveCommunityFilterBar } from "@/components/community-network-banner";
 
 
 type Business = {
@@ -130,7 +130,12 @@ function BusinessDirectoryContent() {
 
   const communityRef = useMemoFirebase(() => (communityId ? doc(db, 'communities', communityId) : null), [communityId, db]);
   const { data: communityData, isLoading: communityLoading } = useDoc(communityRef);
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId, communityData);
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId, communityData);
+  const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
 
   // Query for businesses where this community (or collective network) is the primary community
   const primaryBusinessesQuery = useMemoFirebase(() => {
@@ -338,9 +343,40 @@ function BusinessDirectoryContent() {
     );
   }
 
+  const communityItemCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const b of businessesToDisplay) {
+      if (b.primaryCommunityId) {
+        counts[b.primaryCommunityId] = (counts[b.primaryCommunityId] || 0) + 1;
+      }
+      if (Array.isArray(b.additionalCommunityIds)) {
+        for (const cid of b.additionalCommunityIds) {
+          if (cid && cid !== b.primaryCommunityId) {
+            counts[cid] = (counts[cid] || 0) + 1;
+          }
+        }
+      }
+    }
+    return counts;
+  }, [businessesToDisplay]);
+
   const filteredBusinesses = React.useMemo(() => {
-    if (activeFilters.length === 0) return businessesToDisplay;
-    return businessesToDisplay.filter(business => {
+    const townFiltered =
+      isCollectiveView && selectedCommunityIds.length > 0
+        ? businessesToDisplay.filter((b) => {
+            if (b.primaryCommunityId && selectedCommunityIds.includes(b.primaryCommunityId)) return true;
+            if (
+              Array.isArray(b.additionalCommunityIds) &&
+              b.additionalCommunityIds.some((cid) => selectedCommunityIds.includes(cid))
+            ) {
+              return true;
+            }
+            return false;
+          })
+        : businessesToDisplay;
+
+    if (activeFilters.length === 0) return townFiltered;
+    return townFiltered.filter(business => {
       const rawCat = business.businessCategory || '';
       const formattedCat = rawCat.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' & ');
       const rawLower = rawCat.toLowerCase();
@@ -382,13 +418,14 @@ function BusinessDirectoryContent() {
 
       return false;
     });
-  }, [businessesToDisplay, activeFilters]);
+  }, [businessesToDisplay, activeFilters, isCollectiveView, selectedCommunityIds]);
     
-  const isFiltered = activeFilters.length > 0 || listingTypeFilter !== 'All';
+  const isFiltered = activeFilters.length > 0 || listingTypeFilter !== 'All' || selectedCommunityIds.length > 0;
 
   const handleResetFilters = () => {
     setActiveFilters([]);
     setListingTypeFilter('All');
+    setSelectedCommunityIds([]);
   };
   
   const loading = dataIsLoading || !clientBusinesses || !isClient;
@@ -484,6 +521,15 @@ function BusinessDirectoryContent() {
       </div>
 
       <CommunityNetworkScopeBar communityId={communityId} />
+
+      <CollectiveCommunityFilterBar
+        isCollectiveView={isCollectiveView}
+        networkName={networkName}
+        memberCommunities={memberCommunities}
+        selectedCommunityIds={selectedCommunityIds}
+        onChangeSelectedCommunityIds={setSelectedCommunityIds}
+        itemCountsByCommunityId={communityItemCounts}
+      />
       
       {/* Eye-Catching "Why Advertise With Us?" Hero Card */}
       {(() => {
@@ -542,7 +588,7 @@ function BusinessDirectoryContent() {
                     <BusinessCard
                       key={business.id}
                       business={business as any}
-                      originCommunityName={isCollectiveView ? getCommunityName(business.primaryCommunityId) : null}
+                      originCommunityName={isCollectiveView ? getCommunityLocatedLabel(business.primaryCommunityId) : null}
                     />
                 ))}
                 {filteredBusinesses.length === 0 && !loading && (
@@ -555,7 +601,7 @@ function BusinessDirectoryContent() {
                 <BusinessRow
                   key={business.id}
                   business={business as any}
-                  originCommunityName={isCollectiveView ? getCommunityName(business.primaryCommunityId) : null}
+                  originCommunityName={isCollectiveView ? getCommunityLocatedLabel(business.primaryCommunityId) : null}
                 />
             ))}
              {filteredBusinesses.length === 0 && !loading && (

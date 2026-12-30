@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { formatCommunityLocatedLabel } from "@/lib/community-settlement";
+import { NetworkOriginBadge } from "@/components/community-network-banner";
 
 type WhatsonItem = {
   id: string;
@@ -42,6 +44,7 @@ type WhatsonItem = {
   businessName?: string;
   scope?: 'in' | 'around';
   areaName?: string;
+  communityId?: string;
 };
 
 const OpeningHoursDisplay = ({ hours }: { hours: any }) => {
@@ -115,6 +118,14 @@ export default function WhatsonDetailPage() {
   }, [isDemo, itemId]);
 
   const item = dbItem || localItem;
+  const itemCommunityRef = useMemoFirebase(
+    () => (item?.communityId && db ? doc(db, "communities", item.communityId) : null),
+    [item?.communityId, db]
+  );
+  const { data: itemCommunity } = useDoc<any>(itemCommunityRef);
+  const originLocationLabel = itemCommunity?.name
+    ? formatCommunityLocatedLabel(itemCommunity.name, itemCommunity.settlementType)
+    : null;
 
   if (loading && !item) {
     return (
@@ -163,6 +174,7 @@ export default function WhatsonDetailPage() {
               <MapPin className="h-3 w-3" /> In Town · Local
             </Badge>
           )}
+          <NetworkOriginBadge communityName={originLocationLabel} />
         </div>
       </div>
 

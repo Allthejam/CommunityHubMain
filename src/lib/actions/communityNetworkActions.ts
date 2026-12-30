@@ -11,6 +11,7 @@ export type NetworkMemberSummary = {
   name: string;
   region?: string;
   state?: string;
+  settlementType?: string;
   provisionalByAdmin?: boolean;
   joinedVia?: 'founder' | 'accepted_invite' | 'approved_request';
   joinedAt: string;
@@ -232,12 +233,32 @@ async function syncMemberCommunityDocs(
   members: NetworkMemberSummary[],
   removedCommunityIds: string[] = []
 ) {
+  // Fetch live settlementType from each member community doc so collective labels stay 100% current
+  const commSnaps = await Promise.all(
+    members.map((m) =>
+      firestore
+        .collection('communities')
+        .doc(m.id)
+        .get()
+        .catch(() => null)
+    )
+  );
+  const settlementById = new Map<string, string>();
+  commSnaps.forEach((snap, idx) => {
+    const fallback = members[idx]?.settlementType || '';
+    const live = snap && snap.exists ? String(snap.data()?.settlementType || fallback) : fallback;
+    if (members[idx]?.id) {
+      settlementById.set(members[idx].id, live);
+    }
+  });
+
   const batch = firestore.batch();
   const memberIds = members.map((m) => m.id);
   const compactMembers = members.map((m) => ({
     id: m.id,
     name: m.name,
     region: m.region || '',
+    settlementType: settlementById.get(m.id) || m.settlementType || '',
     provisionalByAdmin: Boolean(m.provisionalByAdmin),
   }));
 
@@ -292,6 +313,72 @@ function serializeNetworkDoc(docSnap: FirebaseFirestore.DocumentSnapshot): Commu
     createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d.createdAt || undefined,
     updatedAt: d.updatedAt?.toDate ? d.updatedAt.toDate().toISOString() : d.updatedAt || undefined,
   };
+}
+
+export async function updateCommunitySettlementTypeAction(params: {
+  communityId: string;
+  userId: string;
+  settlementType: string;
+}): Promise<{ success: boolean; settlementType?: string; error?: string }> {
+  try {
+    const { communityId, userId, settlementType } = params;
+    if (!communityId) {
+      return { success: false, error: 'Community ID is required.' };
+    }
+
+    const { firestore } = initializeAdminApp();
+    const auth = await verifyLeaderOrAdmin(firestore, userId, communityId);
+    if (!auth.allowed) {
+      return { success: false, error: auth.error };
+    }
+
+    const cleanType = !settlementType || settlementType === 'none' ? '' : settlementType.trim();
+    const commRef = firestore.collection('communities').doc(communityId);
+    const commSnap = await commRef.get();
+    if (!commSnap.exists) {
+      return { success: false, error: 'Community not found.' };
+    }
+
+    await commRef.set(
+      {
+        settlementType: cleanType,
+        updatedAt: Timestamp.now(),
+      },
+      { merge: true }
+    );
+
+    const commData = commSnap.data() || {};
+    const networkId = commData.communityNetworkId;
+    if (networkId) {
+      const netRef = firestore.collection('community_networks').doc(networkId);
+      const netSnap = await netRef.get();
+      if (netSnap.exists) {
+        const net = serializeNetworkDoc(netSnap);
+        const updatedMembers = net.memberCommunities.map((m) =>
+          m.id === communityId ? { ...m, settlementType: cleanType } : m
+        );
+        await netRef.update({
+          memberCommunities: updatedMembers,
+          updatedAt: Timestamp.now(),
+        });
+        await syncMemberCommunityDocs(
+          firestore,
+          networkId,
+          net.name,
+          net.description,
+          updatedMembers
+        );
+      }
+    }
+
+    return { success: true, settlementType: cleanType };
+  } catch (error: any) {
+    console.error('updateCommunitySettlementTypeAction error:', error);
+    return {
+      success: false,
+      error: error?.message || 'Failed to save community classification.',
+    };
+  }
 }
 
 export async function createCommunityNetworkAction(params: {

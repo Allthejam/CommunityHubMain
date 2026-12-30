@@ -72,7 +72,13 @@ type EventsFeedProps = {
 // Event dialog content (popup)
 // ---------------------------------------------------------------------------
 
-const EventDialogContent = ({ event }: { event: CommunityEvent }) => {
+const EventDialogContent = ({
+  event,
+  originLocationLabel,
+}: {
+  event: CommunityEvent;
+  originLocationLabel?: string | null;
+}) => {
   const { user } = useUser();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = React.useState(false);
@@ -154,6 +160,7 @@ const EventDialogContent = ({ event }: { event: CommunityEvent }) => {
               {formatRepeatLabel(event.repeat)}
             </Badge>
           )}
+          <NetworkOriginBadge communityName={originLocationLabel} />
         </div>
         <DialogTitle className="text-2xl">{event.title}</DialogTitle>
       </DialogHeader>
@@ -237,7 +244,7 @@ const EventDialogContent = ({ event }: { event: CommunityEvent }) => {
 export function EventsFeed({ communityId }: EventsFeedProps) {
   const db = useFirestore();
   const [upcomingCount, setUpcomingCount] = React.useState(3);
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId);
 
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
 
@@ -413,7 +420,7 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
                               Annual Event
                             </Badge>
                           )}
-                          <NetworkOriginBadge communityName={getCommunityName(event.communityId)} show={isCollectiveView} />
+                          <NetworkOriginBadge communityName={getCommunityLocatedLabel(event.communityId)} show={isCollectiveView} />
                         </div>
                         <h3 className="font-semibold text-lg">{event.title}</h3>
                         {isMultiDay && endDateObj ? (
@@ -432,7 +439,10 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
                     </Card>
                   </DialogTrigger>
                   <DialogContent className="sm:max-w-xl p-0 grid grid-rows-[auto_minmax(0,1fr)_auto] max-h-[90vh]">
-                    <EventDialogContent event={event} />
+                    <EventDialogContent
+                      event={event}
+                      originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(event.communityId) : null}
+                    />
                   </DialogContent>
                 </Dialog>
                 );
@@ -507,7 +517,7 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
                                   {event.repeat === 'yearly' ? 'Yearly' : event.repeat}
                                 </Badge>
                               )}
-                              <NetworkOriginBadge communityName={getCommunityName(event.communityId)} show={isCollectiveView} />
+                              <NetworkOriginBadge communityName={getCommunityLocatedLabel(event.communityId)} show={isCollectiveView} />
                             </div>
                             <h3 className="font-semibold text-lg">{event.title}</h3>
                             <p className="text-sm text-muted-foreground mt-1">
@@ -521,7 +531,10 @@ export function EventsFeed({ communityId }: EventsFeedProps) {
                         </Card>
                       </DialogTrigger>
                       <DialogContent className="sm:max-w-xl p-0 grid grid-rows-[auto_minmax(0,1fr)_auto] max-h-[90vh]">
-                        <EventDialogContent event={event} />
+                        <EventDialogContent
+                          event={event}
+                          originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(event.communityId) : null}
+                        />
                       </DialogContent>
                     </Dialog>
                   );

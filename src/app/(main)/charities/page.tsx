@@ -21,6 +21,8 @@ import { useToast } from "@/hooks/use-toast";
 import { applyForCharityListingAction, getCharitiesAction } from "@/lib/actions/charityActions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
+import { useCommunityNetwork } from "@/hooks/use-community-network";
+import { CommunityNetworkScopeBar, NetworkOriginBadge, CollectiveCommunityFilterBar } from "@/components/community-network-banner";
 
 type Charity = {
   id: string;
@@ -30,9 +32,11 @@ type Charity = {
   dataAiHint?: string;
   category: string;
   website?: string;
+  communityId?: string;
+  status?: string;
 };
 
-const CharityCard = ({ charity }: { charity: Charity }) => (
+const CharityCard = ({ charity, originLocationLabel }: { charity: Charity; originLocationLabel?: string | null }) => (
     <Dialog>
         <DialogTrigger asChild>
             <Card className="flex flex-col overflow-hidden cursor-pointer hover:shadow-lg transition-shadow">
@@ -45,6 +49,11 @@ const CharityCard = ({ charity }: { charity: Charity }) => (
                 />
               </CardHeader>
               <CardContent className="p-4 flex-grow">
+                 {originLocationLabel && (
+                   <div className="mb-1.5">
+                     <NetworkOriginBadge communityName={originLocationLabel} />
+                   </div>
+                 )}
                  <CardTitle className="text-base line-clamp-2">{charity.title}</CardTitle>
               </CardContent>
               <CardFooter className="p-4 pt-0 mt-auto">
@@ -54,6 +63,11 @@ const CharityCard = ({ charity }: { charity: Charity }) => (
         </DialogTrigger>
         <DialogContent className="sm:max-w-lg grid grid-rows-[auto_minmax(0,1fr)_auto] p-0 max-h-[90vh]">
             <DialogHeader className="p-6 pb-2">
+                {originLocationLabel && (
+                  <div className="mb-1">
+                    <NetworkOriginBadge communityName={originLocationLabel} />
+                  </div>
+                )}
                 <DialogTitle>{charity.title}</DialogTitle>
                 <DialogDescription>
                    Local Charity
@@ -86,7 +100,7 @@ const CharityCard = ({ charity }: { charity: Charity }) => (
     </Dialog>
 );
 
-const CharityRow = ({ charity }: { charity: Charity }) => (
+const CharityRow = ({ charity, originLocationLabel }: { charity: Charity; originLocationLabel?: string | null }) => (
     <Dialog>
         <DialogTrigger asChild>
             <Card className="flex items-center p-4 cursor-pointer hover:shadow-md transition-shadow">
@@ -97,7 +111,10 @@ const CharityRow = ({ charity }: { charity: Charity }) => (
                     dataAiHint={charity.dataAiHint || "charity work"}
                 />
                 <div className="flex-1">
-                    <h3 className="font-semibold">{charity.title}</h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-semibold">{charity.title}</h3>
+                        <NetworkOriginBadge communityName={originLocationLabel} />
+                    </div>
                     <p className="text-sm text-muted-foreground">{charity.category}</p>
                 </div>
                 <Button variant="secondary" size="sm" className="ml-4">Learn More</Button>
@@ -105,6 +122,11 @@ const CharityRow = ({ charity }: { charity: Charity }) => (
         </DialogTrigger>
         <DialogContent className="sm:max-w-lg grid grid-rows-[auto_minmax(0,1fr)_auto] p-0 max-h-[90vh]">
             <DialogHeader className="p-6 pb-2">
+                {originLocationLabel && (
+                  <div className="mb-1">
+                    <NetworkOriginBadge communityName={originLocationLabel} />
+                  </div>
+                )}
                 <DialogTitle>{charity.title}</DialogTitle>
                 <DialogDescription>
                    Local Charity
@@ -401,14 +423,26 @@ export default function CharitiesPage() {
   const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
 
   const activeCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : ((typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId || 'N3SarfGXPLxBI7XcsinX');
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(activeCommunityId);
+  const [selectedCommunityIds, setSelectedCommunityIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
 
   const charitiesQuery = useMemoFirebase(() => {
-    if (!activeCommunityId || !db || isDemo) return null;
+    if (!activeCommunityId || !db || isDemo || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "charities"),
+        where("communityId", "in", effectiveCommunityIds)
+      );
+    }
     return query(
         collection(db, "charities"),
         where("communityId", "==", activeCommunityId)
     );
-  }, [db, activeCommunityId, isDemo]);
+  }, [db, activeCommunityId, isDemo, isCollectiveView, effectiveCommunityIds]);
 
   const { data: charitiesData, isLoading: itemsLoading } = useCollection<Charity>(charitiesQuery);
 
@@ -448,7 +482,10 @@ export default function CharitiesPage() {
       setCharities(combined);
       setLoading(false);
     } else {
-      setCharities(charitiesData || []);
+      const liveItems = (charitiesData || []).filter(
+        (c) => !c.status || ["Active", "Live", "approved"].includes(c.status)
+      );
+      setCharities(liveItems);
       setLoading(authLoading || profileLoading || itemsLoading);
     }
   }, [activeCommunityId, isDemo, charitiesData, authLoading, profileLoading, itemsLoading]);
@@ -475,10 +512,24 @@ export default function CharitiesPage() {
     return ["All", ...Array.from(uniqueCategories)];
   }, [charities]);
 
+  const communityItemCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of charities || []) {
+      if (c.communityId) {
+        counts[c.communityId] = (counts[c.communityId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [charities]);
+
   const filteredCharities = useMemo(() => {
-    if (activeFilter === "All") return charities;
-    return charities.filter(charity => charity.category === activeFilter);
-  }, [charities, activeFilter]);
+    let list = charities || [];
+    if (isCollectiveView && selectedCommunityIds.length > 0) {
+      list = list.filter((c) => c.communityId && selectedCommunityIds.includes(c.communityId));
+    }
+    if (activeFilter === "All") return list;
+    return list.filter(charity => charity.category === activeFilter);
+  }, [charities, activeFilter, isCollectiveView, selectedCommunityIds]);
     
   if (loading) {
       return (
@@ -529,6 +580,17 @@ export default function CharitiesPage() {
         </div>
       </div>
 
+      <CommunityNetworkScopeBar communityId={activeCommunityId} />
+
+      <CollectiveCommunityFilterBar
+        isCollectiveView={isCollectiveView}
+        networkName={networkName}
+        memberCommunities={memberCommunities}
+        selectedCommunityIds={selectedCommunityIds}
+        onChangeSelectedCommunityIds={setSelectedCommunityIds}
+        itemCountsByCommunityId={communityItemCounts}
+      />
+
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-wrap gap-2">
           {categories.map((category) => (
@@ -558,7 +620,11 @@ export default function CharitiesPage() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {filteredCharities && filteredCharities.length > 0 ? (
             filteredCharities.map((charity) => (
-              <CharityCard key={charity.id} charity={charity} />
+              <CharityCard
+                key={charity.id}
+                charity={charity}
+                originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(charity.communityId) : null}
+              />
             ))
           ) : (
             <Card className="col-span-full h-48 flex flex-col items-center justify-center border-dashed">
@@ -571,7 +637,11 @@ export default function CharitiesPage() {
         <div className="space-y-4">
           {filteredCharities && filteredCharities.length > 0 ? (
             filteredCharities.map((charity) => (
-              <CharityRow key={charity.id} charity={charity} />
+              <CharityRow
+                key={charity.id}
+                charity={charity}
+                originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(charity.communityId) : null}
+              />
             ))
           ) : (
             <Card className="col-span-full h-48 flex flex-col items-center justify-center border-dashed">

@@ -33,6 +33,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { downloadIcsFile, openGoogleCalendarUrl } from "@/lib/utils/calendar-export";
 import { parseEventDate } from "@/lib/utils/event-utils";
+import { formatCommunityLocatedLabel } from "@/lib/community-settlement";
+import { NetworkOriginBadge } from "@/components/community-network-banner";
 
 
 type CommunityEvent = {
@@ -47,6 +49,7 @@ type CommunityEvent = {
     image?: string;
     authorName?: string;
     businessName?: string;
+    communityId?: string;
 };
 
 export default function EventDetailPage() {
@@ -68,6 +71,14 @@ export default function EventDetailPage() {
     }, [eventId, db]);
 
     const { data: event, isLoading: loading } = useDoc<CommunityEvent>(eventRef);
+    const eventCommunityRef = useMemoFirebase(
+        () => (event?.communityId && db ? doc(db, 'communities', event.communityId) : null),
+        [event?.communityId, db]
+    );
+    const { data: eventCommunity } = useDoc<any>(eventCommunityRef);
+    const originLocationLabel = eventCommunity?.name
+        ? formatCommunityLocatedLabel(eventCommunity.name, eventCommunity.settlementType)
+        : null;
     
     const startDateObj = event ? parseEventDate(event.startDate) : null;
     const endDateObj = event ? parseEventDate(event.endDate) : null;
@@ -150,6 +161,7 @@ export default function EventDetailPage() {
                                     {formatRepeatLabel(event.repeat)}
                                 </Badge>
                             )}
+                            <NetworkOriginBadge communityName={originLocationLabel} />
                         </div>
                         <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline mb-4">
                             {event.title}

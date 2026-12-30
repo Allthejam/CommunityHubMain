@@ -14,6 +14,8 @@ import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 
 import { getJobVacancyAction, deleteJobVacancyAction } from '@/lib/actions/jobActions';
+import { formatCommunityLocatedLabel } from '@/lib/community-settlement';
+import { NetworkOriginBadge } from '@/components/community-network-banner';
 
 type JobData = {
     id: string;
@@ -81,6 +83,14 @@ export default function JobListingPage() {
     }, [jobId, isDemo]);
 
     const job = isDemo ? (demoJob || firestoreJob) : (firestoreJob || demoJob);
+    const jobCommunityRef = useMemoFirebase(
+        () => (job?.communityId && db ? doc(db, 'communities', job.communityId) : null),
+        [job?.communityId, db]
+    );
+    const { data: jobCommunity } = useDoc<any>(jobCommunityRef);
+    const originLocationLabel = jobCommunity?.name
+        ? formatCommunityLocatedLabel(jobCommunity.name, jobCommunity.settlementType)
+        : null;
     const loading = isDemo ? (isDemoLoading && !job) : (firestoreLoading && !job);
     
     const isOwner = user?.uid === job?.ownerId || (isDemo && job?.ownerId === 'demo-personal');
@@ -140,6 +150,7 @@ export default function JobListingPage() {
                                     )}
                                </span>
                                <Badge variant="secondary" className="capitalize">{job.jobType?.replace('-', ' ')}</Badge>
+                               <NetworkOriginBadge communityName={originLocationLabel} />
                                {job.salary && (
                                    <span className="flex items-center gap-2 text-foreground font-medium">
                                        <Banknote className="h-5 w-5 text-green-600" />

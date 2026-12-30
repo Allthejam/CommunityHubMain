@@ -35,7 +35,7 @@ type Seeker = {
 
 export function JobsFeed({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId);
   const [serverJobs, setServerJobs] = React.useState<Job[]>([]);
   const [serverSeekers, setServerSeekers] = React.useState<Seeker[]>([]);
 
@@ -137,7 +137,7 @@ export function JobsFeed({ communityId }: { communityId: string | null }) {
                             <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <p className="font-medium">{job.title}</p>
-                                  <NetworkOriginBadge communityName={getCommunityName(job.communityId)} show={isCollectiveView} />
+                                  <NetworkOriginBadge communityName={getCommunityLocatedLabel(job.communityId)} show={isCollectiveView} />
                                 </div>
                                 <p className="text-sm text-muted-foreground">{job.company} - {job.jobType || job.type || 'Local Role'}</p>
                             </div>
@@ -161,7 +161,7 @@ export function JobsFeed({ communityId }: { communityId: string | null }) {
                             <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <p className="font-medium">{seeker.name}</p>
-                                  <NetworkOriginBadge communityName={getCommunityName(seeker.communityId)} show={isCollectiveView} />
+                                  <NetworkOriginBadge communityName={getCommunityLocatedLabel(seeker.communityId)} show={isCollectiveView} />
                                 </div>
                                 <p className="text-sm text-muted-foreground line-clamp-1">{seeker.summary}</p>
                             </div>

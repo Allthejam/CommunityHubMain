@@ -97,7 +97,10 @@ const AdvertCard = ({ advert, originCommunityName }: { advert: Advert; originCom
         <DialogContent className="sm:max-w-xl">
             <DialogHeader>
                 <DialogTitle>{advert.title}</DialogTitle>
-                <DialogDescription>From {advert.businessName || advert.business}</DialogDescription>
+                <DialogDescription className="flex items-center gap-2 flex-wrap pt-0.5">
+                  <span>From {advert.businessName || advert.business}</span>
+                  <NetworkOriginBadge communityName={originCommunityName} />
+                </DialogDescription>
             </DialogHeader>
             <ScrollArea className="max-h-[60vh] pr-6">
                 <div className="py-4 space-y-4">
@@ -147,7 +150,7 @@ const AdvertCard = ({ advert, originCommunityName }: { advert: Advert; originCom
 
 export function CommunityAdverts({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel } = useCommunityNetwork(communityId);
 
   const advertsQuery = useMemoFirebase(() => {
     if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
@@ -275,7 +278,7 @@ export function CommunityAdverts({ communityId }: { communityId: string | null }
             <AdvertCard
               key={advert.id}
               advert={advert as Advert}
-              originCommunityName={isCollectiveView ? getCommunityName((advert as any).communityId) : null}
+              originCommunityName={isCollectiveView ? getCommunityLocatedLabel((advert as any).communityId) : null}
             />
         ))}
         </div>

@@ -38,6 +38,8 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { useCommunityNetwork } from "@/hooks/use-community-network";
+import { CommunityNetworkScopeBar, NetworkOriginBadge, CollectiveCommunityFilterBar } from "@/components/community-network-banner";
 
 type WhatsonItem = {
   id: string;
@@ -54,6 +56,8 @@ type WhatsonItem = {
   phone?: string;
   scope?: 'in' | 'around';
   areaName?: string;
+  communityId?: string;
+  status?: string;
 };
 
 const OpeningHours = ({ hours }: { hours: any }) => {
@@ -76,7 +80,7 @@ const OpeningHours = ({ hours }: { hours: any }) => {
   );
 };
 
-const WhatsonDialogContent = ({ item }: { item: WhatsonItem }) => {
+const WhatsonDialogContent = ({ item, originLocationLabel }: { item: WhatsonItem; originLocationLabel?: string | null }) => {
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
   const demoPrefix = isDemo ? '/demo' : '';
 
@@ -96,6 +100,7 @@ const WhatsonDialogContent = ({ item }: { item: WhatsonItem }) => {
               <MapPin className="h-3 w-3" /> In Town · Local
             </Badge>
           )}
+          <NetworkOriginBadge communityName={originLocationLabel} />
         </div>
         <DialogTitle className="text-2xl font-bold tracking-tight">{item.title}</DialogTitle>
         {item.scope === 'around' && item.areaName && (
@@ -211,7 +216,7 @@ const WhatsonDialogContent = ({ item }: { item: WhatsonItem }) => {
   );
 };
 
-const WhatsonRow = ({ item }: { item: WhatsonItem }) => (
+const WhatsonRow = ({ item, originLocationLabel }: { item: WhatsonItem; originLocationLabel?: string | null }) => (
   <Dialog>
     <DialogTrigger asChild>
       <Card className="flex items-center p-4 cursor-pointer hover:shadow-md transition-shadow">
@@ -235,6 +240,7 @@ const WhatsonRow = ({ item }: { item: WhatsonItem }) => (
                 In Town
               </Badge>
             )}
+            <NetworkOriginBadge communityName={originLocationLabel} />
           </div>
           <h3 className="font-semibold truncate">{item.title}</h3>
           {item.address && <p className="text-xs text-muted-foreground truncate">{item.address}</p>}
@@ -245,7 +251,7 @@ const WhatsonRow = ({ item }: { item: WhatsonItem }) => (
       </Card>
     </DialogTrigger>
     <DialogContent className="sm:max-w-xl p-0">
-      <WhatsonDialogContent item={item} />
+      <WhatsonDialogContent item={item} originLocationLabel={originLocationLabel} />
     </DialogContent>
   </Dialog>
 );
@@ -274,7 +280,18 @@ function WhatsonContent() {
     [activeCommunityId, db]
   );
   const { data: activeCommunity } = useDoc<any>(communityDocRef);
-  const communityName = activeCommunity?.name || (isDemo ? 'Grantown-on-Spey' : '');
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } =
+    useCommunityNetwork(activeCommunityId, activeCommunity);
+  const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
+
+  const communityName =
+    (isCollectiveView && networkName ? networkName : null) ||
+    activeCommunity?.name ||
+    (isDemo ? 'Grantown-on-Spey' : '');
 
   const [localDemoItems, setLocalDemoItems] = React.useState<WhatsonItem[]>([]);
 
@@ -291,15 +308,21 @@ function WhatsonContent() {
   }, [isDemo, activeCommunityId]);
 
   const whatsonQuery = useMemoFirebase(() => {
-    if (!activeCommunityId || !db) {
+    if (!activeCommunityId || !db || effectiveCommunityIds.length === 0) {
       return null;
+    }
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "whatson"),
+        where("communityId", "in", effectiveCommunityIds)
+      );
     }
     return query(
       collection(db, "whatson"),
       where("communityId", "==", activeCommunityId),
       where("status", "in", ["Active", "Live", "approved"])
     );
-  }, [db, activeCommunityId]);
+  }, [db, activeCommunityId, isCollectiveView, effectiveCommunityIds]);
 
   const { data: whatsonItems, isLoading: itemsLoading } = useCollection<WhatsonItem>(whatsonQuery);
 
@@ -325,7 +348,9 @@ function WhatsonContent() {
   const [activeCategory, setActiveCategory] = React.useState("All");
 
   const whatsonToDisplay = React.useMemo(() => {
-    const dbItems = whatsonItems || [];
+    const dbItems = (whatsonItems || []).filter(
+      (d) => !d.status || ["Active", "Live", "approved"].includes(d.status)
+    );
     const combined = [...localDemoItems, ...dbItems.filter(d => !localDemoItems.some(l => l.id === d.id))];
     if (combined.length > 0) return combined;
     return mockWhatsOn.map(item => ({
@@ -336,21 +361,38 @@ function WhatsonContent() {
     } as WhatsonItem));
   }, [whatsonItems, localDemoItems]);
 
+  const communityItemCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of whatsonToDisplay || []) {
+      if (item.communityId) {
+        counts[item.communityId] = (counts[item.communityId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [whatsonToDisplay]);
+
+  const townFilteredWhatson = React.useMemo(() => {
+    if (!isCollectiveView || selectedCommunityIds.length === 0) return whatsonToDisplay;
+    return (whatsonToDisplay || []).filter(
+      (item) => item.communityId && selectedCommunityIds.includes(item.communityId)
+    );
+  }, [whatsonToDisplay, isCollectiveView, selectedCommunityIds]);
+
   // Counts
-  const inCount = React.useMemo(() => (whatsonToDisplay || []).filter(i => i.scope !== 'around').length, [whatsonToDisplay]);
-  const aroundCount = React.useMemo(() => (whatsonToDisplay || []).filter(i => i.scope === 'around').length, [whatsonToDisplay]);
+  const inCount = React.useMemo(() => (townFilteredWhatson || []).filter(i => i.scope !== 'around').length, [townFilteredWhatson]);
+  const aroundCount = React.useMemo(() => (townFilteredWhatson || []).filter(i => i.scope === 'around').length, [townFilteredWhatson]);
 
   // Scope filtering
   const scopeFilteredItems = React.useMemo(() => {
-    if (!whatsonToDisplay) return [];
+    if (!townFilteredWhatson) return [];
     if (scopeFilter === 'in') {
-      return whatsonToDisplay.filter(i => i.scope !== 'around');
+      return townFilteredWhatson.filter(i => i.scope !== 'around');
     }
     if (scopeFilter === 'around') {
-      return whatsonToDisplay.filter(i => i.scope === 'around');
+      return townFilteredWhatson.filter(i => i.scope === 'around');
     }
-    return whatsonToDisplay;
-  }, [whatsonToDisplay, scopeFilter]);
+    return townFilteredWhatson;
+  }, [townFilteredWhatson, scopeFilter]);
 
   // Available categories based on current scope
   const allCategories = React.useMemo(() => {
@@ -410,6 +452,17 @@ function WhatsonContent() {
         </div>
       </div>
 
+      <CommunityNetworkScopeBar communityId={activeCommunityId} />
+
+      <CollectiveCommunityFilterBar
+        isCollectiveView={isCollectiveView}
+        networkName={networkName}
+        memberCommunities={memberCommunities}
+        selectedCommunityIds={selectedCommunityIds}
+        onChangeSelectedCommunityIds={setSelectedCommunityIds}
+        itemCountsByCommunityId={communityItemCounts}
+      />
+
       {/* Scope Segmented Switcher */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 bg-muted/60 dark:bg-muted/30 rounded-xl border w-fit">
         <Button
@@ -444,7 +497,7 @@ function WhatsonContent() {
           onClick={() => setScopeFilter('all')}
           className="font-medium text-xs sm:text-sm"
         >
-          All In &amp; Around ({whatsonToDisplay.length})
+          All In &amp; Around ({townFilteredWhatson.length})
         </Button>
       </div>
 
@@ -497,6 +550,14 @@ function WhatsonContent() {
                       </div>
                     </CardHeader>
                     <CardContent className="p-4 flex-grow">
+                      {isCollectiveView && (
+                        <div className="mb-1.5">
+                          <NetworkOriginBadge
+                            communityName={getCommunityLocatedLabel(item.communityId)}
+                            show={isCollectiveView}
+                          />
+                        </div>
+                      )}
                       <h3 className="font-semibold text-base line-clamp-2 leading-snug">{item.title}</h3>
                       {item.address && (
                         <p className="text-xs text-muted-foreground flex items-center gap-1 truncate pt-1">
@@ -511,7 +572,10 @@ function WhatsonContent() {
                   </Card>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-xl p-0">
-                  <WhatsonDialogContent item={item} />
+                  <WhatsonDialogContent
+                    item={item}
+                    originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null}
+                  />
                 </DialogContent>
               </Dialog>
             ))
@@ -526,7 +590,13 @@ function WhatsonContent() {
       ) : (
         <div className="space-y-4">
           {filteredItems && filteredItems.length > 0 ? (
-            filteredItems.map((item) => <WhatsonRow key={item.id} item={item} />)
+            filteredItems.map((item) => (
+              <WhatsonRow
+                key={item.id}
+                item={item}
+                originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null}
+              />
+            ))
           ) : (
             <div className="text-center py-12 bg-muted/20 rounded-xl border border-dashed">
               <p className="text-muted-foreground font-medium">

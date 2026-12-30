@@ -20,6 +20,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { formatCommunityLocatedLabel } from "@/lib/community-settlement";
+import { NetworkOriginBadge } from "@/components/community-network-banner";
 
 type NewsStory = {
     title: string;
@@ -30,6 +32,7 @@ type NewsStory = {
     authorName: string;
     authorAvatar?: string;
     date: { toDate: () => Date };
+    communityId?: string;
 };
 
 export default function NewsArticlePage() {
@@ -44,6 +47,14 @@ export default function NewsArticlePage() {
     }, [storyId, db]);
 
     const { data: story, isLoading: loading } = useDoc<NewsStory>(storyRef);
+    const storyCommunityRef = useMemoFirebase(
+        () => (story?.communityId && db ? doc(db, 'communities', story.communityId) : null),
+        [story?.communityId, db]
+    );
+    const { data: storyCommunity } = useDoc<any>(storyCommunityRef);
+    const originLocationLabel = storyCommunity?.name
+        ? formatCommunityLocatedLabel(storyCommunity.name, storyCommunity.settlementType)
+        : null;
 
     if (loading) {
         return (
@@ -74,7 +85,10 @@ export default function NewsArticlePage() {
             <main className="space-y-8">
                 <article>
                     <header className="mb-8 text-center">
-                        <Badge variant="secondary" className="mb-4">{story.category}</Badge>
+                        <div className="flex items-center justify-center gap-2 mb-4 flex-wrap">
+                            <Badge variant="secondary">{story.category}</Badge>
+                            <NetworkOriginBadge communityName={originLocationLabel} />
+                        </div>
                         <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline mb-4">
                             {story.title}
                         </h1>

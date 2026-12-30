@@ -14,6 +14,8 @@ import { format } from 'date-fns';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 
 import { getJobSeekerAction, deleteJobSeekerProfileAction } from '@/lib/actions/jobActions';
+import { formatCommunityLocatedLabel } from '@/lib/community-settlement';
+import { NetworkOriginBadge } from '@/components/community-network-banner';
 
 type SeekerData = {
     id: string;
@@ -27,6 +29,7 @@ type SeekerData = {
     phone?: string;
     ownerId: string;
     avatar?: string;
+    communityId?: string;
 };
 
 export default function SeekerProfilePage() {
@@ -76,6 +79,14 @@ export default function SeekerProfilePage() {
     }, [seekerId, isDemo]);
 
     const seeker = isDemo ? (demoSeeker || firestoreSeeker) : (firestoreSeeker || demoSeeker);
+    const seekerCommunityRef = useMemoFirebase(
+        () => (seeker?.communityId && db ? doc(db, 'communities', seeker.communityId) : null),
+        [seeker?.communityId, db]
+    );
+    const { data: seekerCommunity } = useDoc<any>(seekerCommunityRef);
+    const originLocationLabel = seekerCommunity?.name
+        ? formatCommunityLocatedLabel(seekerCommunity.name, seekerCommunity.settlementType)
+        : null;
     const loading = isDemo ? (isDemoLoading && !seeker) : (firestoreLoading && !seeker);
 
     const isOwner = user?.uid === seeker?.ownerId || (isDemo && seeker?.ownerId === 'demo-personal');
@@ -135,8 +146,9 @@ export default function SeekerProfilePage() {
                            <AvatarFallback>{seeker.name.charAt(0)}</AvatarFallback>
                         </Avatar>
                         <div className="flex-1">
-                             <CardTitle className="text-3xl font-bold font-headline flex items-center gap-2">
-                                {seeker.name}
+                             <CardTitle className="text-3xl font-bold font-headline flex items-center gap-2 flex-wrap">
+                                <span>{seeker.name}</span>
+                                <NetworkOriginBadge communityName={originLocationLabel} />
                             </CardTitle>
                             <CardDescription className="text-lg mt-2">
                                {seeker.summary}

@@ -69,7 +69,13 @@ const OpeningHours = ({ hours }: { hours: any }) => {
     )
 }
 
-const WhatsonDialogContent = ({ item }: { item: WhatsonItem }) => {
+const WhatsonDialogContent = ({
+    item,
+    originCommunityName,
+}: {
+    item: WhatsonItem;
+    originCommunityName?: string | null;
+}) => {
     const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
     const demoPrefix = isDemo ? '/demo' : '';
 
@@ -88,6 +94,7 @@ const WhatsonDialogContent = ({ item }: { item: WhatsonItem }) => {
                         In Town (Local)
                     </Badge>
                 )}
+                <NetworkOriginBadge communityName={originCommunityName} />
             </div>
         </DialogHeader>
         <div className="grid overflow-y-auto">
@@ -205,7 +212,7 @@ const WhatsonCard = ({ item, originCommunityName }: { item: WhatsonItem; originC
             </Card>
         </DialogTrigger>
         <DialogContent className="sm:max-w-xl p-0">
-            <WhatsonDialogContent item={item} />
+            <WhatsonDialogContent item={item} originCommunityName={originCommunityName} />
         </DialogContent>
     </Dialog>
 );
@@ -223,7 +230,7 @@ export function WhatsonFeed({
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
   const demoPrefix = isDemo ? '/demo' : '';
   const activeCommunityId = isDemo ? '9ayHMyZf4SRw2gof1AM9' : communityId;
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(activeCommunityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel, networkName } = useCommunityNetwork(activeCommunityId);
 
   const [localDemoItems, setLocalDemoItems] = React.useState<WhatsonItem[]>([]);
 
@@ -356,7 +363,7 @@ export function WhatsonFeed({
                 <WhatsonCard
                     key={item.id}
                     item={item}
-                    originCommunityName={isCollectiveView ? getCommunityName(item.communityId) : null}
+                    originCommunityName={isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null}
                 />
             ))}
         </div>

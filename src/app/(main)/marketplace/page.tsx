@@ -59,7 +59,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useCommunityNetwork, useMultiCommunitySubcollection } from '@/hooks/use-community-network';
-import { CommunityNetworkScopeBar, NetworkOriginBadge } from '@/components/community-network-banner';
+import { CommunityNetworkScopeBar, NetworkOriginBadge, CollectiveCommunityFilterBar } from '@/components/community-network-banner';
 
 type MarketplaceItem = {
   id: string;
@@ -435,7 +435,12 @@ export default function MarketplacePage() {
   const [serverFetchedItems, setServerFetchedItems] = React.useState<MarketplaceItem[]>([]);
   const [isServerLoading, setIsServerLoading] = React.useState(false);
   const [deletedKeys, setDeletedKeys] = React.useState<Set<string>>(() => new Set());
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName, networkName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId);
+  const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
 
   const { data: rawMultiItems, isLoading: itemsLoading } = useMultiCommunitySubcollection<MarketplaceItem>(
     effectiveCommunityIds,
@@ -554,7 +559,26 @@ export default function MarketplacePage() {
     return () => window.removeEventListener('demo_marketplace_updated', handleUpdate);
   }, [isDemo, communityId, loadDemoItems]);
 
-  const items = isDemo ? demoItems : firestoreItems;
+  const allMarketplaceItems = isDemo ? demoItems : firestoreItems;
+
+  const communityItemCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of allMarketplaceItems || []) {
+      const cid = item.communityId || communityId;
+      if (cid) {
+        counts[cid] = (counts[cid] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [allMarketplaceItems, communityId]);
+
+  const items = React.useMemo(() => {
+    if (!isCollectiveView || selectedCommunityIds.length === 0) return allMarketplaceItems;
+    return (allMarketplaceItems || []).filter((item) => {
+      const cid = item.communityId || communityId;
+      return cid ? selectedCommunityIds.includes(cid) : false;
+    });
+  }, [allMarketplaceItems, isCollectiveView, selectedCommunityIds, communityId]);
 
   const forSaleCount = React.useMemo(() => items?.filter((item) => item.listingType === 'For Sale').length ?? 0, [items]);
   const toSwapCount = React.useMemo(() => items?.filter((item) => item.listingType === 'To Swap').length ?? 0, [items]);
@@ -606,7 +630,7 @@ export default function MarketplacePage() {
           <MarketplaceItemCard
             key={`${item.communityId || communityId}-${item.id}`}
             item={item}
-            originCommunityName={isCollectiveView ? getCommunityName(item.communityId) : null}
+            originCommunityName={isCollectiveView ? getCommunityLocatedLabel(item.communityId || communityId) : null}
             onDelete={handleDelete}
           />
         ))}
@@ -697,6 +721,15 @@ export default function MarketplacePage() {
       </div>
 
       <CommunityNetworkScopeBar communityId={communityId} />
+
+      <CollectiveCommunityFilterBar
+        isCollectiveView={isCollectiveView}
+        networkName={networkName}
+        memberCommunities={memberCommunities}
+        selectedCommunityIds={selectedCommunityIds}
+        onChangeSelectedCommunityIds={setSelectedCommunityIds}
+        itemCountsByCommunityId={communityItemCounts}
+      />
 
       <Alert className="bg-purple-50/50 border-purple-200/60 dark:bg-purple-950/20 dark:border-purple-900/50">
         <Info className="h-4 w-4 text-purple-600 dark:text-purple-400" />

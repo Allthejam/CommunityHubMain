@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 
 import { isEventLiveNow, isEventUpcoming, getAdvancedRepeatingEvent, parseEventDate } from '@/lib/utils/event-utils';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { CommunityNetworkScopeBar, NetworkOriginBadge, CollectiveCommunityFilterBar } from '@/components/community-network-banner';
 
 type CommunityEvent = {
   id: string;
@@ -32,10 +34,12 @@ type CommunityEvent = {
   repeatUntil?: { toDate: () => Date } | Date | string | any | null;
   image: string;
   dataAiHint?: string;
+  communityId?: string;
+  status?: string;
 };
 
 
-const EventCard = ({ event }: { event: CommunityEvent }) => {
+const EventCard = ({ event, originLocationLabel }: { event: CommunityEvent; originLocationLabel?: string | null }) => {
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
   const demoPrefix = isDemo ? '/demo' : '';
   const startDate = parseEventDate(event.startDate) || new Date();
@@ -60,6 +64,7 @@ const EventCard = ({ event }: { event: CommunityEvent }) => {
                   {event.repeat === 'yearly' ? 'Yearly' : event.repeat}
                 </Badge>
               )}
+              <NetworkOriginBadge communityName={originLocationLabel} />
             </div>
             <h3 className="font-semibold text-base line-clamp-2">{event.title}</h3>
             <p className="text-sm text-muted-foreground mt-1">
@@ -78,7 +83,7 @@ const EventCard = ({ event }: { event: CommunityEvent }) => {
   );
 };
 
-const EventRow = ({ event }: { event: CommunityEvent }) => {
+const EventRow = ({ event, originLocationLabel }: { event: CommunityEvent; originLocationLabel?: string | null }) => {
   const isDemo = typeof window !== 'undefined' && (sessionStorage.getItem('isDemoMode') === 'true' || window.location.pathname.startsWith('/demo'));
   const demoPrefix = isDemo ? '/demo' : '';
   const startDate = parseEventDate(event.startDate) || new Date();
@@ -101,6 +106,7 @@ const EventRow = ({ event }: { event: CommunityEvent }) => {
                   {event.repeat === 'yearly' ? 'Yearly' : event.repeat}
                 </Badge>
               )}
+              <NetworkOriginBadge communityName={originLocationLabel} />
             </div>
             <h3 className="font-semibold">{event.title}</h3>
             <p className="text-sm text-muted-foreground">
@@ -129,22 +135,37 @@ export default function EventsPage() {
   const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
 
   const activeCommunityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId;
+  const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(activeCommunityId);
+  const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    setSelectedCommunityIds([]);
+  }, [networkName, isCollectiveView]);
 
   const eventsQuery = useMemoFirebase(() => {
-    if (!activeCommunityId || !db) {
+    if (!activeCommunityId || !db || effectiveCommunityIds.length === 0) {
       return null;
+    }
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "events"),
+        where("communityId", "in", effectiveCommunityIds)
+      );
     }
     return query(
       collection(db, "events"),
       where("communityId", "==", activeCommunityId),
       where("status", "in", ["Live", "Upcoming", "approved"])
     );
-  }, [db, activeCommunityId]);
+  }, [db, activeCommunityId, isCollectiveView, effectiveCommunityIds]);
 
   const { data: rawEvents, isLoading: eventsLoading } = useCollection<CommunityEvent>(eventsQuery);
 
   const events = React.useMemo(() => {
-    const list = (rawEvents && rawEvents.length > 0) ? rawEvents : mockEvents;
+    const approvedRaw = (rawEvents || []).filter(
+      (e) => !e.status || ["Live", "Upcoming", "approved"].includes(e.status)
+    );
+    const list = approvedRaw.length > 0 ? approvedRaw : mockEvents;
     return list.map(e => {
       const start = parseEventDate(e.startDate) || new Date();
       const end = e.endDate ? parseEventDate(e.endDate) : undefined;
@@ -159,9 +180,25 @@ export default function EventsPage() {
   }, [rawEvents]);
 
   const loading = authLoading || profileLoading || eventsLoading;
+  const now = React.useMemo(() => new Date(), []);
+
+  const communityItemCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const ev of events || []) {
+      if (!isEventLiveNow(ev, now) && !isEventUpcoming(ev, now)) continue;
+      if (ev.communityId) {
+        counts[ev.communityId] = (counts[ev.communityId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [events, now]);
   
   const filteredAndSortedEvents = React.useMemo(() => {
     let filtered = events || [];
+
+    if (isCollectiveView && selectedCommunityIds.length > 0) {
+      filtered = filtered.filter((ev) => ev.communityId && selectedCommunityIds.includes(ev.communityId));
+    }
 
     // Filter by date range
     if (date?.from) {
@@ -198,18 +235,18 @@ export default function EventsPage() {
         return 0;
     });
 
-  }, [events, date, sortOption]);
+  }, [events, date, sortOption, isCollectiveView, selectedCommunityIds]);
 
 
-  const now = React.useMemo(() => new Date(), []);
   const liveEvents = filteredAndSortedEvents.filter(event => isEventLiveNow(event, now));
   const upcomingEvents = filteredAndSortedEvents.filter(event => isEventUpcoming(event, now));
   
-  const isFiltered = !!date;
+  const isFiltered = !!date || selectedCommunityIds.length > 0;
 
   const handleReset = () => {
     setDate(undefined);
     setSortOption('startDate-asc');
+    setSelectedCommunityIds([]);
   };
 
   if (loading) {
@@ -260,6 +297,17 @@ export default function EventsPage() {
             )}
         </div>
       </div>
+
+      <CommunityNetworkScopeBar communityId={activeCommunityId} />
+
+      <CollectiveCommunityFilterBar
+        isCollectiveView={isCollectiveView}
+        networkName={networkName}
+        memberCommunities={memberCommunities}
+        selectedCommunityIds={selectedCommunityIds}
+        onChangeSelectedCommunityIds={setSelectedCommunityIds}
+        itemCountsByCommunityId={communityItemCounts}
+      />
       
       {(!events || events.length === 0) && (
            <Card className="overflow-hidden">
@@ -290,11 +338,23 @@ export default function EventsPage() {
             </div>
              {view === 'grid' ? (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {liveEvents.map((event) => <EventCard key={event.id} event={event} />)}
+                    {liveEvents.map((event) => (
+                      <EventCard
+                        key={event.id}
+                        event={event}
+                        originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(event.communityId) : null}
+                      />
+                    ))}
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {liveEvents.map((event) => <EventRow key={event.id} event={event} />)}
+                    {liveEvents.map((event) => (
+                      <EventRow
+                        key={event.id}
+                        event={event}
+                        originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(event.communityId) : null}
+                      />
+                    ))}
                 </div>
             )}
         </section>
@@ -310,11 +370,23 @@ export default function EventsPage() {
             </div>
             {view === 'grid' ? (
                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {upcomingEvents.map((event) => <EventCard key={event.id} event={event} />)}
+                    {upcomingEvents.map((event) => (
+                      <EventCard
+                        key={event.id}
+                        event={event}
+                        originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(event.communityId) : null}
+                      />
+                    ))}
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {upcomingEvents.map((event) => <EventRow key={event.id} event={event} />)}
+                    {upcomingEvents.map((event) => (
+                      <EventRow
+                        key={event.id}
+                        event={event}
+                        originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(event.communityId) : null}
+                      />
+                    ))}
                 </div>
             )}
         </section>

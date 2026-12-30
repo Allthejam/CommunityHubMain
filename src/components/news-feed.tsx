@@ -79,7 +79,7 @@ const NewsStoryCard = ({ story }: { story: MappedNewsStory }) => (
 
 export function NewsFeed({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel } = useCommunityNetwork(communityId);
 
   const newsQuery = useMemoFirebase(() => {
     if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
@@ -129,10 +129,10 @@ export function NewsFeed({ communityId }: { communityId: string | null }) {
                 : undefined,
             date: storyDate,
             communityId: (story as any).communityId,
-            originCommunityName: isCollectiveView ? getCommunityName((story as any).communityId) : null,
+            originCommunityName: isCollectiveView ? getCommunityLocatedLabel((story as any).communityId) : null,
         };
     });
-  }, [liveNews, isCollectiveView, getCommunityName]);
+  }, [liveNews, isCollectiveView, getCommunityLocatedLabel]);
   
   const isMobile = useIsMobile();
   const plugin = React.useRef(Autoplay({ delay: 5000, stopOnInteraction: true }));

@@ -13,6 +13,8 @@ import { businesses as mockBusinesses } from '@/lib/mock-data';
 import { accommodationCategories } from '@/lib/categories';
 import { differenceInDays } from 'date-fns';
 import { shuffleArray } from '@/lib/utils';
+import { useCommunityNetwork } from '@/hooks/use-community-network';
+import { Badge } from './ui/badge';
 
 type Business = {
   id: string;
@@ -23,30 +25,44 @@ type Business = {
   status: "Pending Approval" | "Approved" | "Requires Amendment" | "Declined" | "Subscribed" | "Draft";
   createdAt?: { toDate: () => Date };
   listingSubscriptionExpiresAt?: { toDate: () => Date };
+  primaryCommunityId?: string;
 };
 
 export function AccommodationFeed({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
   const [clientAccommodations, setClientAccommodations] = React.useState<Business[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel, networkName } = useCommunityNetwork(communityId);
 
-  // Query all businesses in this community (single-field query, fast & 100% indexed)
+  // Query all businesses in this community (or collective network)
   const primaryQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "businesses"),
+        where("primaryCommunityId", "in", effectiveCommunityIds)
+      );
+    }
     return query(
       collection(db, "businesses"),
       where("primaryCommunityId", "==", communityId)
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
 
-  // Also query businesses advertising additionally in this community
+  // Also query businesses advertising additionally in this community (or collective network)
   const additionalQuery = useMemoFirebase(() => {
-    if (!communityId || !db) return null;
+    if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
+    if (isCollectiveView && effectiveCommunityIds.length > 1) {
+      return query(
+        collection(db, "businesses"),
+        where("additionalCommunityIds", "array-contains-any", effectiveCommunityIds)
+      );
+    }
     return query(
       collection(db, "businesses"),
       where("additionalCommunityIds", "array-contains", communityId)
     );
-  }, [db, communityId]);
+  }, [db, communityId, isCollectiveView, effectiveCommunityIds]);
 
   const { data: primaryBusinesses, isLoading: primaryLoading } = useCollection<Business>(primaryQuery);
   const { data: additionalBusinesses, isLoading: additionalLoading } = useCollection<Business>(additionalQuery);
@@ -180,16 +196,29 @@ export function AccommodationFeed({ communityId }: { communityId: string | null 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-2 flex-wrap">
             <BedDouble className="h-6 w-6" />
-            Local Stays
+            <span>Local Stays</span>
+            {isCollectiveView && networkName && (
+              <Badge variant="outline" className="text-xs border-teal-400 text-teal-700 dark:text-teal-300">
+                {networkName}
+              </Badge>
+            )}
         </CardTitle>
-        <CardDescription>Find places to stay in and around the community.</CardDescription>
+        <CardDescription>
+          {isCollectiveView && networkName
+            ? `Find places to stay across the ${networkName} network.`
+            : 'Find places to stay in and around the community.'}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {clientAccommodations.slice(0, 3).map(business => (
-            <BusinessCard key={business.id} business={business as any} />
+            <BusinessCard
+              key={business.id}
+              business={business as any}
+              originCommunityName={isCollectiveView ? getCommunityLocatedLabel(business.primaryCommunityId) : null}
+            />
           ))}
         </div>
       </CardContent>

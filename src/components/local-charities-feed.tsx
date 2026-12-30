@@ -52,9 +52,14 @@ type MockCharity = {
     };
 };
 
-const CharityDialogContent = ({ charity }: { charity: Charity }) => (
+const CharityDialogContent = ({ charity, originCommunityName }: { charity: Charity; originCommunityName?: string | null }) => (
     <>
         <DialogHeader className="p-6 pb-2">
+            {originCommunityName && (
+              <div className="mb-1">
+                <NetworkOriginBadge communityName={originCommunityName} />
+              </div>
+            )}
             <DialogTitle>{charity.title}</DialogTitle>
             <DialogDescription>
                Local Charity
@@ -124,7 +129,7 @@ const CharityCard = ({ charity, originCommunityName }: { charity: Charity; origi
             </Card>
         </DialogTrigger>
         <DialogContent className="sm:max-w-lg grid grid-rows-[auto,minmax(0,1fr),auto] p-0 max-h-[90vh]">
-           <CharityDialogContent charity={charity} />
+           <CharityDialogContent charity={charity} originCommunityName={originCommunityName} />
         </DialogContent>
      </Dialog>
 );
@@ -135,7 +140,7 @@ export function LocalCharitiesFeed({ communityId }: { communityId: string | null
   const db = useFirestore();
   const isMobile = useIsMobile();
   const plugin = React.useRef(Autoplay({ delay: 5000, stopOnInteraction: true }));
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel } = useCommunityNetwork(communityId);
 
   const charitiesQuery = useMemoFirebase(() => {
     if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
@@ -232,7 +237,7 @@ export function LocalCharitiesFeed({ communityId }: { communityId: string | null
                     <CarouselItem key={charity.id} className="pl-2 basis-2/3">
                        <CharityCard
                          charity={charity}
-                         originCommunityName={isCollectiveView ? getCommunityName(charity.communityId) : null}
+                         originCommunityName={isCollectiveView ? getCommunityLocatedLabel(charity.communityId) : null}
                        />
                     </CarouselItem>
                 ))}
@@ -244,7 +249,7 @@ export function LocalCharitiesFeed({ communityId }: { communityId: string | null
                 <CharityCard
                   key={charity.id}
                   charity={charity}
-                  originCommunityName={isCollectiveView ? getCommunityName(charity.communityId) : null}
+                  originCommunityName={isCollectiveView ? getCommunityLocatedLabel(charity.communityId) : null}
                 />
               ))}
             </div>

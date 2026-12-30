@@ -22,7 +22,7 @@ type MarketplaceItem = {
 }
 
 export function BuySwapSellFeed({ communityId }: { communityId: string | null }) {
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel } = useCommunityNetwork(communityId);
   const { data: items, isLoading: itemsLoading } = useMultiCommunitySubcollection<MarketplaceItem>(
     effectiveCommunityIds,
     'marketplace',
@@ -119,7 +119,7 @@ export function BuySwapSellFeed({ communityId }: { communityId: string | null })
                     <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <p className="font-medium">{item.title}</p>
-                          <NetworkOriginBadge communityName={getCommunityName(item.communityId)} show={isCollectiveView} />
+                          <NetworkOriginBadge communityName={getCommunityLocatedLabel(item.communityId)} show={isCollectiveView} />
                         </div>
                         <p className="text-sm text-muted-foreground">
                             {item.listingType === 'For Sale' && item.price ? `£${item.price.toFixed(2)}` : item.listingType}

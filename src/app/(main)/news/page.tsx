@@ -41,6 +41,8 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { collection, onSnapshot, query, where, doc } from "firebase/firestore";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from "@/firebase";
+import { useCommunityNetwork } from "@/hooks/use-community-network";
+import { CommunityNetworkScopeBar, NetworkOriginBadge, CollectiveCommunityFilterBar } from "@/components/community-network-banner";
 
 export type NewsStory = {
     id: string;
@@ -50,9 +52,11 @@ export type NewsStory = {
     image?: string;
     dataAiHint?: string;
     date: { toDate: () => Date };
+    communityId?: string;
+    status?: string;
 };
 
-const NewsCard = ({ story }: { story: NewsStory }) => (
+const NewsCard = ({ story, originLocationLabel }: { story: NewsStory; originLocationLabel?: string | null }) => (
     <Card className="flex flex-col overflow-hidden">
         <CardHeader className="p-0">
             <FittedCardImage
@@ -63,6 +67,11 @@ const NewsCard = ({ story }: { story: NewsStory }) => (
             />
         </CardHeader>
         <CardContent className="p-4 flex-grow">
+            {originLocationLabel && (
+                <div className="mb-1.5">
+                    <NetworkOriginBadge communityName={originLocationLabel} />
+                </div>
+            )}
             <h3 className="font-semibold text-base line-clamp-2">{story.title}</h3>
         </CardContent>
         <CardFooter className="p-4 pt-0 mt-auto">
@@ -75,7 +84,7 @@ const NewsCard = ({ story }: { story: NewsStory }) => (
     </Card>
 );
 
-const NewsRow = ({ story }: { story: NewsStory }) => (
+const NewsRow = ({ story, originLocationLabel }: { story: NewsStory; originLocationLabel?: string | null }) => (
     <Card className="flex items-center p-4">
         <FittedCardImage
             src={story.image || 'https://picsum.photos/seed/news-list/400'}
@@ -84,6 +93,11 @@ const NewsRow = ({ story }: { story: NewsStory }) => (
             dataAiHint={story.dataAiHint || "news article"}
         />
         <div className="flex-1">
+            {originLocationLabel && (
+                <div className="mb-1">
+                    <NetworkOriginBadge communityName={originLocationLabel} />
+                </div>
+            )}
             <h3 className="font-semibold">{story.title}</h3>
             <p className="text-sm text-muted-foreground">{story.author} - {format(story.date.toDate(), "PPP")}</p>
         </div>
@@ -104,20 +118,43 @@ export default function NewsPage() {
     const { data: userProfile, isLoading: profileLoading } = useDoc(userProfileRef);
 
     const activeCommunityId = (typeof window !== 'undefined' ? sessionStorage.getItem('visitedCommunityId') : null) || userProfile?.primaryHomeCommunityId || userProfile?.homeCommunityId || userProfile?.communityId;
+    const { isCollectiveView, effectiveCommunityIds, memberCommunities, getCommunityLocatedLabel, networkName } = useCommunityNetwork(activeCommunityId);
+    const [selectedCommunityIds, setSelectedCommunityIds] = React.useState<string[]>([]);
+
+    React.useEffect(() => {
+        setSelectedCommunityIds([]);
+    }, [networkName, isCollectiveView]);
 
     const newsQuery = useMemoFirebase(() => {
-        if (!activeCommunityId || !db) return null;
+        if (!activeCommunityId || !db || effectiveCommunityIds.length === 0) return null;
+        if (isCollectiveView && effectiveCommunityIds.length > 1) {
+            return query(
+                collection(db, "news"),
+                where("communityId", "in", effectiveCommunityIds)
+            );
+        }
         return query(
             collection(db, "news"),
             where("communityId", "==", activeCommunityId),
             where("status", "in", ["Published", "Live", "approved"])
         );
-    }, [db, activeCommunityId]);
+    }, [db, activeCommunityId, isCollectiveView, effectiveCommunityIds]);
 
     const { data: rawNewsData, isLoading: newsLoading } = useCollection<NewsStory>(newsQuery);
 
     const newsData = React.useMemo(() => {
-        if (rawNewsData && rawNewsData.length > 0) return rawNewsData;
+        const liveRaw = (rawNewsData || []).filter(
+            (n) => !n.status || ["Published", "Live", "approved"].includes(n.status)
+        );
+        if (liveRaw.length > 0) {
+            return liveRaw.map((n) => ({
+                ...n,
+                date:
+                    typeof (n.date as any)?.toDate === 'function'
+                        ? n.date
+                        : { toDate: () => new Date((n.date as any) || Date.now()) },
+            }));
+        }
         return mockNews.map(n => ({
             id: n.id,
             title: n.title,
@@ -130,6 +167,16 @@ export default function NewsPage() {
             date: { toDate: () => new Date(n.date) }
         })) as NewsStory[];
     }, [rawNewsData]);
+
+    const communityItemCounts = React.useMemo(() => {
+        const counts: Record<string, number> = {};
+        for (const s of newsData || []) {
+            if (s.communityId) {
+                counts[s.communityId] = (counts[s.communityId] || 0) + 1;
+            }
+        }
+        return counts;
+    }, [newsData]);
     
     const loading = authLoading || profileLoading || newsLoading;
 
@@ -143,6 +190,11 @@ export default function NewsPage() {
     const filteredData = React.useMemo(() => {
         if (!newsData) return [];
         return newsData.filter(story => {
+            if (isCollectiveView && selectedCommunityIds.length > 0) {
+                if (!story.communityId || !selectedCommunityIds.includes(story.communityId)) {
+                    return false;
+                }
+            }
             if (titleFilter && !story.title.toLowerCase().includes(titleFilter.toLowerCase())) {
                 return false;
             }
@@ -161,18 +213,19 @@ export default function NewsPage() {
             }
             return true;
         });
-    }, [titleFilter, authorFilter, categoryFilter, date, newsData]);
+    }, [titleFilter, authorFilter, categoryFilter, date, newsData, isCollectiveView, selectedCommunityIds]);
 
     const authors = React.useMemo(() => Array.from(new Set(newsData?.map(story => story.author) || [])).filter(Boolean), [newsData]);
     const categories = React.useMemo(() => Array.from(new Set(newsData?.map(story => story.category) || [])).filter(Boolean), [newsData]);
 
-    const isFiltered = titleFilter || authorFilter.length > 0 || categoryFilter.length > 0 || date;
+    const isFiltered = titleFilter || authorFilter.length > 0 || categoryFilter.length > 0 || date || selectedCommunityIds.length > 0;
 
     const resetFilters = () => {
         setTitleFilter("");
         setAuthorFilter([]);
         setCategoryFilter([]);
         setDate(undefined);
+        setSelectedCommunityIds([]);
     };
 
     return (
@@ -186,6 +239,17 @@ export default function NewsPage() {
                     The latest news and updates from your community.
                 </p>
             </div>
+
+            <CommunityNetworkScopeBar communityId={activeCommunityId} />
+
+            <CollectiveCommunityFilterBar
+                isCollectiveView={isCollectiveView}
+                networkName={networkName}
+                memberCommunities={memberCommunities}
+                selectedCommunityIds={selectedCommunityIds}
+                onChangeSelectedCommunityIds={setSelectedCommunityIds}
+                itemCountsByCommunityId={communityItemCounts}
+            />
             
             <Card>
                 <CardHeader>
@@ -317,11 +381,23 @@ export default function NewsPage() {
                     ) : filteredData.length > 0 ? (
                          view === 'grid' ? (
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                                {filteredData.map((story) => <NewsCard key={story.id} story={story} />)}
+                                {filteredData.map((story) => (
+                                    <NewsCard
+                                        key={story.id}
+                                        story={story}
+                                        originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(story.communityId) : null}
+                                    />
+                                ))}
                             </div>
                         ) : (
                             <div className="space-y-4">
-                                {filteredData.map((story) => <NewsRow key={story.id} story={story} />)}
+                                {filteredData.map((story) => (
+                                    <NewsRow
+                                        key={story.id}
+                                        story={story}
+                                        originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(story.communityId) : null}
+                                    />
+                                ))}
                             </div>
                         )
                     ) : (

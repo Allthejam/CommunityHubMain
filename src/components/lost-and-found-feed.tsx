@@ -14,7 +14,7 @@ import { NetworkOriginBadge } from './community-network-banner';
 
 export function LostAndFoundFeed({ communityId }: { communityId: string | null }) {
   const db = useFirestore();
-  const { isCollectiveView, effectiveCommunityIds, getCommunityName } = useCommunityNetwork(communityId);
+  const { isCollectiveView, effectiveCommunityIds, getCommunityLocatedLabel } = useCommunityNetwork(communityId);
 
   const itemsQuery = useMemoFirebase(() => {
     if (!communityId || !db || effectiveCommunityIds.length === 0) return null;
@@ -112,7 +112,7 @@ export function LostAndFoundFeed({ communityId }: { communityId: string | null }
                             <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <p className="font-medium">{(item as any).name || item.description}</p>
-                                  <NetworkOriginBadge communityName={getCommunityName((item as any).communityId)} show={isCollectiveView} />
+                                  <NetworkOriginBadge communityName={getCommunityLocatedLabel((item as any).communityId)} show={isCollectiveView} />
                                 </div>
                                 <p className="text-sm text-muted-foreground">{(item as any).location}</p>
                             </div>
@@ -135,7 +135,7 @@ export function LostAndFoundFeed({ communityId }: { communityId: string | null }
                             <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <p className="font-medium">{(item as any).name || item.description}</p>
-                                  <NetworkOriginBadge communityName={getCommunityName((item as any).communityId)} show={isCollectiveView} />
+                                  <NetworkOriginBadge communityName={getCommunityLocatedLabel((item as any).communityId)} show={isCollectiveView} />
                                 </div>
                                 <p className="text-sm text-muted-foreground">{(item as any).location}</p>
                             </div>
