@@ -364,6 +364,7 @@ function WhatsonContent() {
   const communityItemCounts = React.useMemo(() => {
     const counts: Record<string, number> = {};
     for (const item of whatsonToDisplay || []) {
+      if (item.scope === 'around') continue;
       if (item.communityId) {
         counts[item.communityId] = (counts[item.communityId] || 0) + 1;
       }
@@ -372,11 +373,15 @@ function WhatsonContent() {
   }, [whatsonToDisplay]);
 
   const townFilteredWhatson = React.useMemo(() => {
-    if (!isCollectiveView || selectedCommunityIds.length === 0) return whatsonToDisplay;
+    if (!isCollectiveView || selectedCommunityIds.length === 0 || scopeFilter === 'around') {
+      return whatsonToDisplay;
+    }
     return (whatsonToDisplay || []).filter(
-      (item) => item.communityId && selectedCommunityIds.includes(item.communityId)
+      (item) =>
+        item.scope === 'around' ||
+        (item.communityId && selectedCommunityIds.includes(item.communityId))
     );
-  }, [whatsonToDisplay, isCollectiveView, selectedCommunityIds]);
+  }, [whatsonToDisplay, isCollectiveView, selectedCommunityIds, scopeFilter]);
 
   // Counts
   const inCount = React.useMemo(() => (townFilteredWhatson || []).filter(i => i.scope !== 'around').length, [townFilteredWhatson]);
@@ -454,14 +459,16 @@ function WhatsonContent() {
 
       <CommunityNetworkScopeBar communityId={activeCommunityId} />
 
-      <CollectiveCommunityFilterBar
-        isCollectiveView={isCollectiveView}
-        networkName={networkName}
-        memberCommunities={memberCommunities}
-        selectedCommunityIds={selectedCommunityIds}
-        onChangeSelectedCommunityIds={setSelectedCommunityIds}
-        itemCountsByCommunityId={communityItemCounts}
-      />
+      {scopeFilter !== 'around' && (
+        <CollectiveCommunityFilterBar
+          isCollectiveView={isCollectiveView}
+          networkName={networkName}
+          memberCommunities={memberCommunities}
+          selectedCommunityIds={selectedCommunityIds}
+          onChangeSelectedCommunityIds={setSelectedCommunityIds}
+          itemCountsByCommunityId={communityItemCounts}
+        />
+      )}
 
       {/* Scope Segmented Switcher */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 bg-muted/60 dark:bg-muted/30 rounded-xl border w-fit">
@@ -550,11 +557,11 @@ function WhatsonContent() {
                       </div>
                     </CardHeader>
                     <CardContent className="p-4 flex-grow">
-                      {isCollectiveView && (
+                      {isCollectiveView && item.scope !== 'around' && (
                         <div className="mb-1.5">
                           <NetworkOriginBadge
                             communityName={getCommunityLocatedLabel(item.communityId)}
-                            show={isCollectiveView}
+                            show={true}
                           />
                         </div>
                       )}
@@ -574,7 +581,11 @@ function WhatsonContent() {
                 <DialogContent className="sm:max-w-xl p-0">
                   <WhatsonDialogContent
                     item={item}
-                    originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null}
+                    originLocationLabel={
+                      isCollectiveView && item.scope !== 'around'
+                        ? getCommunityLocatedLabel(item.communityId)
+                        : null
+                    }
                   />
                 </DialogContent>
               </Dialog>
@@ -594,7 +605,11 @@ function WhatsonContent() {
               <WhatsonRow
                 key={item.id}
                 item={item}
-                originLocationLabel={isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null}
+                originLocationLabel={
+                  isCollectiveView && item.scope !== 'around'
+                    ? getCommunityLocatedLabel(item.communityId)
+                    : null
+                }
               />
             ))
           ) : (

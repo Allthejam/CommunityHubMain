@@ -363,7 +363,11 @@ export function WhatsonFeed({
                 <WhatsonCard
                     key={item.id}
                     item={item}
-                    originCommunityName={isCollectiveView ? getCommunityLocatedLabel(item.communityId) : null}
+                    originCommunityName={
+                      isCollectiveView && item.scope !== 'around'
+                        ? getCommunityLocatedLabel(item.communityId)
+                        : null
+                    }
                 />
             ))}
         </div>

@@ -123,9 +123,10 @@ export default function WhatsonDetailPage() {
     [item?.communityId, db]
   );
   const { data: itemCommunity } = useDoc<any>(itemCommunityRef);
-  const originLocationLabel = itemCommunity?.name
-    ? formatCommunityLocatedLabel(itemCommunity.name, itemCommunity.settlementType)
-    : null;
+  const originLocationLabel =
+    item?.scope !== 'around' && itemCommunity?.name
+      ? formatCommunityLocatedLabel(itemCommunity.name, itemCommunity.settlementType)
+      : null;
 
   if (loading && !item) {
     return (
