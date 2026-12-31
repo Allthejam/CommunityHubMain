@@ -334,7 +334,7 @@ export default function SignInPage() {
                                     <Button type="button" variant="secondary">Close</Button>
                                 </DialogClose>
                                 <Button asChild>
-                                    <Link href="/report-issue">Contact Support</Link>
+                                    <Link href="/contact">Contact Support</Link>
                                 </Button>
                             </DialogFooter>
                         </DialogContent>
@@ -592,7 +592,7 @@ export default function SignInPage() {
             Advertise With Us
           </Link>
           <Link href="/terms" className="hover:text-foreground transition-colors">
-            Terms & Privacy
+            Terms & Privacy</Link><Link href="/contact" className="hover:text-primary transition-colors font-semibold text-primary">Contact Us
           </Link>
         </nav>
       </section>

@@ -102,9 +102,8 @@ export default function Footer() {
                         <span>&copy; {new Date().getFullYear()} Community Hub. All rights reserved.</span>
                     </div>
                     <div className="flex items-center gap-6">
-                        <Link href="/why-not" className="hover:text-primary transition-colors font-medium">
-                            Podcast &amp; Q&amp;A
-                        </Link>
+                        <Link href="/why-not" className="hover:text-primary transition-colors font-medium">Podcast &amp; Q&amp;A</Link>
+                        <Link href="/contact" className="hover:text-primary transition-colors font-medium">Contact Us</Link>
                         <Link href="/" className="hover:text-primary transition-colors font-medium">
                             Sign In
                         </Link>
@@ -217,7 +216,12 @@ export default function Footer() {
                                     </DialogDescription>
                                 </DialogHeader>
                                 <div className="py-4 text-center text-muted-foreground">
-                                    <p>You can use the <Link href="/report-issue" className="text-primary font-semibold hover:underline">Report an Issue</Link> page for specific problems or general feedback about the platform. For community-specific inquiries, please use the messaging options available within your community hub.</p>
+                                    <p>Our Contact &amp; Governance Form works with any personal or organisation email address (Outlook, Gmail, Yahoo, etc.) — no login required.</p>
+                                    <div className="flex flex-col gap-2 pt-3">
+                                        <Button asChild className="w-full font-bold"><Link href="/contact">Open Contact &amp; Support Form</Link></Button>
+                                        <Button asChild variant="outline" className="w-full font-semibold"><Link href="/contact?type=leadership_claim">Submit Community Leadership / Council Claim</Link></Button>
+                                        {user && (<Button asChild variant="ghost" size="sm" className="w-full text-xs"><Link href="/report-issue">Or use In-App Issue Reporter</Link></Button>)}
+                                    </div>
                                 </div>
                             </DialogContent>
                         </Dialog>

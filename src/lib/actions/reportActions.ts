@@ -164,6 +164,10 @@ export async function runReportsHousekeepingAction(params?: {
       for (const reportDoc of snap.docs) {
         const data = reportDoc.data() || {};
         const status: string = data.status || 'New';
+        // Never auto-archive or purge reports handed over to Legal Investigations
+        if (status === 'Escalated to Legal' || Boolean(data.escalatedCaseId)) {
+          continue;
+        }
         const createdAt = toDateSafe(data.createdAt) || toDateSafe(data.reportedAt);
         if (!createdAt) continue;
 
@@ -493,5 +497,134 @@ export async function createReportAction(params: {
   } catch (error: any) {
     console.error('Error creating report:', error);
     return { success: false, error: 'Failed to submit your report.' };
+  }
+}
+
+export async function createPublicContactReportAction(params: {
+  userId?: string;
+  userName: string;
+  claimantEmail: string;
+  claimantPhone?: string;
+  category: string;
+  subject: string;
+  description: string;
+  rawStatement?: string;
+  severity?: 'Low' | 'Moderate' | 'Severe';
+  isLeadershipClaim?: boolean;
+  targetCommunityId?: string | null;
+  targetCommunityName?: string;
+  organisationName?: string;
+  organisationRole?: string;
+  organisationCredentials?: string;
+  verificationReference?: string;
+  images?: string[];
+}): Promise<{ success: boolean; reportId?: string; error?: string }> {
+  const {
+    userId,
+    userName,
+    claimantEmail,
+    claimantPhone,
+    category,
+    subject,
+    description,
+    rawStatement,
+    severity,
+    isLeadershipClaim,
+    targetCommunityId,
+    targetCommunityName,
+    organisationName,
+    organisationRole,
+    organisationCredentials,
+    verificationReference,
+    images,
+  } = params;
+
+  if (!userName?.trim() || !claimantEmail?.trim() || !subject?.trim() || !description?.trim()) {
+    return { success: false, error: 'Missing required contact fields.' };
+  }
+
+  try {
+    const { firestore } = initializeAdminApp();
+    const newReportRef = firestore.collection('platform_reports').doc();
+
+    const incomingImages = Array.isArray(images) ? images.filter(Boolean).slice(0, 2) : [];
+    const uploadedImageUrls: string[] = [];
+
+    for (let idx = 0; idx < incomingImages.length; idx++) {
+      const img = incomingImages[idx];
+      if (img.startsWith('data:image/')) {
+        try {
+          const storagePath = `reports/platform/${newReportRef.id}/img_${idx}_${Date.now()}.jpg`;
+          const uploadRes = await uploadImageAction({
+            base64Data: img,
+            path: storagePath,
+          });
+          if (uploadRes.success && uploadRes.url) {
+            uploadedImageUrls.push(uploadRes.url);
+          } else {
+            uploadedImageUrls.push(img);
+          }
+        } catch {
+          uploadedImageUrls.push(img);
+        }
+      } else {
+        uploadedImageUrls.push(img);
+      }
+    }
+
+    const nowTimestamp = Timestamp.now();
+    const scheduledArchiveDate = new Date(Date.now() + UNOPENED_ARCHIVE_DAYS * DAY_MS);
+    const permanentDeleteDate = new Date(Date.now() + ONE_YEAR_DELETE_DAYS * DAY_MS);
+
+    const batch = firestore.batch();
+    batch.set(newReportRef, {
+      communityId: targetCommunityId || null,
+      targetCommunityId: targetCommunityId || null,
+      targetCommunityName: targetCommunityName || null,
+      subject: subject.trim(),
+      reporterName: userName.trim(),
+      reporterId: userId || 'public_contact',
+      claimantEmail: claimantEmail.trim(),
+      claimantPhone: claimantPhone?.trim() || null,
+      contactPreference: 'email',
+      contactDetail: claimantEmail.trim(),
+      category: category.toLowerCase(),
+      categoryLabel: category,
+      isLeadershipClaim: Boolean(isLeadershipClaim),
+      organisationName: organisationName || null,
+      organisationRole: organisationRole || null,
+      organisationCredentials: organisationCredentials || null,
+      verificationReference: verificationReference || null,
+      description,
+      rawStatement: rawStatement || description,
+      severity: severity || (isLeadershipClaim ? 'Severe' : 'Moderate'),
+      status: 'New',
+      sourceChannel: 'contact_form',
+      image: uploadedImageUrls[0] || null,
+      images: uploadedImageUrls,
+      createdAt: nowTimestamp,
+      reportedAt: nowTimestamp,
+      updatedAt: nowTimestamp,
+      scheduledArchiveDate: Timestamp.fromDate(scheduledArchiveDate),
+      permanentDeleteDate: Timestamp.fromDate(permanentDeleteDate),
+    });
+
+    const adminNotifRef = firestore.collection('notifications').doc();
+    batch.set(adminNotifRef, {
+      recipientId: 'platform_admin',
+      type: isLeadershipClaim ? 'Leadership Claim' : 'New Report',
+      subject: `${isLeadershipClaim ? '⚖️ Governance / Leadership Claim' : 'New Contact Submission'}: ${subject.trim()}`,
+      from: `${userName.trim()} (${claimantEmail.trim()})`,
+      date: nowTimestamp,
+      status: 'new',
+      relatedId: newReportRef.id,
+      targetApp: 'admin',
+    });
+
+    await batch.commit();
+    return { success: true, reportId: newReportRef.id.slice(0, 8).toUpperCase() };
+  } catch (error: any) {
+    console.error('Error creating public contact report:', error);
+    return { success: false, error: error.message || 'Failed to submit contact form.' };
   }
 }

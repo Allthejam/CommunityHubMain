@@ -550,11 +550,27 @@ function ReportIssueContent() {
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
+                            <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="text-xs space-y-0.5">
+                                    <span className="font-bold text-indigo-700 dark:text-indigo-300 block">
+                                        Community Council or Leadership Dispute / Handover Claim?
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                        Use our dedicated Governance &amp; Leadership Claim intake form so your credentials, target community, and evidence go straight to triage for our Legal Investigator team.
+                                    </span>
+                                </div>
+                                <Button asChild size="sm" variant="outline" className="shrink-0 border-indigo-500/40 font-bold text-xs">
+                                    <a href="/contact?type=leadership_claim">Open Leadership Claim Form</a>
+                                </Button>
+                            </div>
                             <div className="space-y-2">
                                 <Label htmlFor="platform-category">Category *</Label>
                                 <Select value={platformReport.category} onValueChange={(val) => handlePlatformChange('category', val)} disabled={loadingCategories}>
                                     <SelectTrigger id="platform-category"><SelectValue placeholder={loadingCategories ? "Loading..." : "Select a category..."} /></SelectTrigger>
                                     <SelectContent>
+                                        <SelectItem value="Community Leadership / Council Claim">
+                                            Community Leadership / Council Claim
+                                        </SelectItem>
                                         {platformReportCategories.map((cat, index) => {
                                             const key = typeof cat === 'object' ? cat.id || cat.name || index : cat;
                                             const value = typeof cat === 'object' ? cat.name || cat : cat;
