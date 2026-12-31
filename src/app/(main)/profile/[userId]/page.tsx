@@ -35,6 +35,7 @@ import {
     FileText,
 } from "lucide-react";
 import { ProfileCalendar } from "@/components/profile-calendar";
+import { ProfileCertificatesCard } from "@/components/profile-certificates-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -1082,6 +1083,13 @@ export default function UserProfilePage() {
                                     )}
                                 </CardContent>
                             </Card>
+
+                            {/* My Certificates & Cognitive Benchmarks */}
+                            <ProfileCertificatesCard
+                                targetUserId={String(userId)}
+                                viewerUserId={user?.uid || null}
+                                isOwner={isOwner}
+                            />
 
                             {/* My Calendar & Personal Schedule */}
                             <ProfileCalendar

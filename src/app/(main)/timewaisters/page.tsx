@@ -76,6 +76,7 @@ import { BagpipesGame } from '@/components/timewaisters/bagpipes-game';
 import { PianoGame } from '@/components/timewaisters/piano-game';
 import { DrumMachineGame } from '@/components/timewaisters/drum-machine-game';
 import { MelodyComposerGame } from '@/components/timewaisters/melody-composer-game';
+import { CognitiveAssessmentGame } from '@/components/timewaisters/cognitive-assessment-game';
 
 type GameId =
   | 'sudoku'
@@ -103,7 +104,8 @@ type GameId =
   | 'bagpipes'
   | 'piano'
   | 'drums'
-  | 'composer';
+  | 'composer'
+  | 'cognitive';
 
 interface GameInstructions {
   objective: string;
@@ -125,6 +127,30 @@ interface GameMeta {
 }
 
 const GAMES: GameMeta[] = [
+  {
+    id: 'cognitive',
+    title: 'Community Cognitive Assessment',
+    tagline:
+      '36-question, 3-stage IQ & cognitive blueprint (Fluid Reasoning, Visual Processing & Working Memory) with a verifiable certificate saved to your profile.',
+    category: 'brain',
+    badge: '36-Q IQ & Cert',
+    icon: Brain,
+    color: 'from-indigo-600 to-emerald-600 text-indigo-600',
+    timeEstimate: '8-15 mins',
+    component: CognitiveAssessmentGame,
+    instructions: {
+      objective:
+        'Complete 36 cognitive puzzles across 3 distinct stages to calculate your Scaled IQ Score, unlock your community’s live average, and save a verifiable certificate to your Profile.',
+      howToPlay: [
+        'Memorise the 4-digit code and secret word shown for 6 seconds right before Stage 1 — you will need them in Stage 3!',
+        'Stage 1 (Q1–Q12) tests Fluid Reasoning & Logic; Stage 2 (Q13–Q24) tests Visual & Spatial Processing; Stage 3 (Q25–Q36) tests Working Memory & Mental Agility.',
+        'The timer pauses automatically on the intermission break screens after Question 12 and Question 24 so you can take a breather.',
+        'When finished, your certificate is saved straight to your Profile (private by default) and can be downloaded as a high-res PNG with a scannable QR code.',
+      ],
+      proTip:
+        'Repeat your 4-digit code and secret word silently during the Stage 1 and Stage 2 break screens so they stay fresh when Stage 3 arrives!',
+    },
+  },
   {
     id: 'solitaire',
     title: 'Klondike Solitaire',
@@ -671,6 +697,16 @@ export default function TimeWaistersPage() {
   const [activeGameId, setActiveGameId] = useState<GameId | null>(null);
   const [filter, setFilter] = useState<'all' | 'brain' | 'classic' | 'arcade' | 'music'>('all');
   const topRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const requestedGame = params.get('game') as GameId | null;
+      if (requestedGame && GAMES.some((g) => g.id === requestedGame)) {
+        setActiveGameId(requestedGame);
+      }
+    }
+  }, []);
 
   // Automatically scroll instantly to the very top whenever entering a game or returning to the arcade
   useEffect(() => {
