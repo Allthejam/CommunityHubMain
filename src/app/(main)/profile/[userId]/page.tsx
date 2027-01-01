@@ -175,9 +175,6 @@ export default function UserProfilePage() {
     const [isClosingAccount, setIsClosingAccount] = React.useState(false);
     const [agreedToDeletionTerms, setAgreedToDeletionTerms] = React.useState(false);
     
-    const [favouriteCommunitiesDetails, setFavouriteCommunitiesDetails] = React.useState<CommunityDetails[]>([]);
-    const [loadingFavourites, setLoadingFavourites] = React.useState(true);
-
     const [leadershipHubs, setLeadershipHubs] = React.useState<CommunityDetails[]>([]);
     const [loadingHubs, setLoadingHubs] = React.useState(true);
     
@@ -331,26 +328,6 @@ export default function UserProfilePage() {
                 setCountryName("N/A");
             }
             
-            if (userProfile.favouriteCommunities && userProfile.favouriteCommunities.length > 0 && db) {
-                const fetchFavourites = async () => {
-                    setLoadingFavourites(true);
-                    try {
-                        const communitiesQuery = query(collection(db, 'communities'), where(documentId(), 'in', userProfile.favouriteCommunities));
-                        const snapshot = await getDocs(communitiesQuery);
-                        const communitiesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CommunityDetails));
-                        setFavouriteCommunitiesDetails(communitiesData);
-                    } catch (error) {
-                        console.error("Error fetching favourite communities:", error);
-                    } finally {
-                        setLoadingFavourites(false);
-                    }
-                }
-                fetchFavourites();
-            } else {
-                setFavouriteCommunitiesDetails([]);
-                setLoadingFavourites(false);
-            }
-
             if (userProfile.communityRoles && Object.keys(userProfile.communityRoles).length > 0 && db) {
                 const fetchHubs = async () => {
                     setLoadingHubs(true);
@@ -578,16 +555,6 @@ export default function UserProfilePage() {
         }
     }
     
-    const handleRemoveFromFavourites = async (communityId: string) => {
-        if (!user) return;
-        const result = await updateUserFavouriteCommunitiesAction({ userId: user.uid, communityId, isFavourited: true });
-        if (result.success) {
-            toast({ title: "Removed from Favourites" });
-        } else {
-            toast({ title: "Error", description: result.error, variant: "destructive" });
-        }
-    }
-    
     const handleSwitchToFavourite = (communityId: string) => {
         if (!communityId) return;
         if (typeof window !== 'undefined') {
@@ -797,8 +764,8 @@ export default function UserProfilePage() {
                     <div className="mt-8">
                         <Separator />
                     </div>
-                    <div className="py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        <div className="lg:col-span-2 space-y-8">
+                    <div className="py-8 max-w-5xl mx-auto space-y-8">
+                        <div className="space-y-8">
                             <Card>
                                 <CardHeader>
                                     <div className="flex items-center gap-2">
@@ -1146,42 +1113,6 @@ export default function UserProfilePage() {
                                             </DialogFooter>
                                         </DialogContent>
                                     </Dialog>
-                                </CardContent>
-                            </Card>
-                        </div>
-                        <div className="lg:col-span-1 space-y-8">
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2">
-                                        <Heart className="h-6 w-6 text-primary" />
-                                        Favourite Communities
-                                    </CardTitle>
-                                    <CardDescription>
-                                        A list of your favourite community hubs for quick access.
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-2">
-                                    {loadingFavourites ? (
-                                        <div className="flex justify-center items-center h-24">
-                                            <Loader2 className="h-6 w-6 animate-spin" />
-                                        </div>
-                                    ) : favouriteCommunitiesDetails.length > 0 ? (
-                                        favouriteCommunitiesDetails.map(community => (
-                                            <div key={community.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
-                                                <div>
-                                                    <Button variant="link" className="p-0 h-auto" onClick={() => handleSwitchToFavourite(community.id)}>
-                                                        {community.name}
-                                                    </Button>
-                                                    <p className="text-xs text-muted-foreground">{community.region}, {community.state}</p>
-                                                </div>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive/60 hover:text-destructive" onClick={() => handleRemoveFromFavourites(community.id)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
-                                        ))
-                                    ) : (
-                                        <p className="text-sm text-muted-foreground text-center py-4">You haven't added any communities to your favourites yet.</p>
-                                    )}
                                 </CardContent>
                             </Card>
                         </div>

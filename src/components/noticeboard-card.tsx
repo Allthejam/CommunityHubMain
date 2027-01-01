@@ -271,14 +271,25 @@ export function NoticeboardCard() {
 
 
   const handleToggleFavourite = async () => {
-    if (!user || !userProfile?.communityId) return;
+    if (!user || !activeCommId) return;
     const result = await updateUserFavouriteCommunitiesAction({
         userId: user.uid,
-        communityId: userProfile.communityId,
+        communityId: activeCommId,
         isFavourited: !!isFavourited
     });
     if (result.success) {
-        toast({ title: 'Favourites Updated' });
+        toast({
+          title: isFavourited ? 'Removed from Favourites' : '❤️ Added to Favourites',
+          description: isFavourited
+            ? `Removed ${currentCommName} from your Favourite Communities.`
+            : `${currentCommName} saved to your Favourite Communities.`,
+        });
+    } else {
+        toast({
+          title: 'Favourite Limit Reached',
+          description: result.error || 'Could not update favourite communities.',
+          variant: 'destructive',
+        });
     }
   };
 

@@ -629,6 +629,17 @@ export default function AppHeader() {
                           </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
+                          <Link href="/favourites" className="flex items-center justify-between">
+                              <span className="flex items-center">
+                                  <Heart className="mr-2 h-4 w-4 text-rose-500" />
+                                  <span>Favourite Communities</span>
+                              </span>
+                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                                  {Math.min(8, Array.isArray(userProfile?.favouriteCommunities) ? userProfile.favouriteCommunities.length : 0)}/8
+                              </Badge>
+                          </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
                           <Link href="/settings">
                               <SettingsIcon className="mr-2 h-4 w-4" />
                               <span>Settings</span>

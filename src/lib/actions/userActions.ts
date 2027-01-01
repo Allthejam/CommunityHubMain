@@ -228,6 +228,9 @@ export async function updateUserCommunityAction(params: {
     await userRef.set({
       communityId: communityId,
       communityName: communityData.name,
+      communityLastVisited: {
+        [communityId]: new Date().toISOString(),
+      },
     }, { merge: true });
 
     try {
@@ -321,6 +324,8 @@ export async function saveUserSettingsAction(
   }
 }
 
+const MAX_FAVOURITE_COMMUNITIES = 8;
+
 export async function updateUserFavouriteCommunitiesAction(params: { userId: string; communityId: string; isFavourited: boolean }): Promise<ActionResponse> {
   const { userId, communityId, isFavourited } = params;
   if (!userId || !communityId) {
@@ -335,10 +340,37 @@ export async function updateUserFavouriteCommunitiesAction(params: { userId: str
       await userRef.update({
         favouriteCommunities: FieldValue.arrayRemove(communityId),
       });
-    } else {
-      await userRef.update({
-        favouriteCommunities: FieldValue.arrayUnion(communityId),
+      return { success: true };
+    }
+
+    const limitResult = await firestore.runTransaction(async (tx) => {
+      const snap = await tx.get(userRef);
+      if (!snap.exists) {
+        return { allowed: false, error: 'User profile not found.' };
+      }
+      const data = snap.data() || {};
+      const existing: string[] = Array.isArray(data.favouriteCommunities)
+        ? Array.from(new Set(data.favouriteCommunities.filter(Boolean)))
+        : [];
+
+      if (existing.includes(communityId)) {
+        return { allowed: true };
+      }
+      if (existing.length >= MAX_FAVOURITE_COMMUNITIES) {
+        return {
+          allowed: false,
+          error: `You already have ${MAX_FAVOURITE_COMMUNITIES}/${MAX_FAVOURITE_COMMUNITIES} favourite communities saved. Remove one on your Favourite Communities page before adding another.`,
+        };
+      }
+
+      tx.update(userRef, {
+        favouriteCommunities: [...existing, communityId],
       });
+      return { allowed: true };
+    });
+
+    if (!limitResult.allowed) {
+      return { success: false, error: limitResult.error };
     }
 
     return { success: true };

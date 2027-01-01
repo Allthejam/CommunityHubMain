@@ -87,6 +87,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { CommunitySelector, type CommunitySelection } from '../community-selector';
 import { useToast } from '@/hooks/use-toast';
 import { updateUserCommunityAction, returnToHomeCommunityAction } from '@/lib/actions/userActions';
+import { recordCommunityVisitAction } from '@/lib/actions/favouriteCommunitiesActions';
 import { clearVisitedCommunity } from '@/hooks/use-active-community-id';
 import { runAddCommunityToLeadership } from '@/lib/actions/teamActions';
 import { ScrollArea } from '../ui/scroll-area';
@@ -257,6 +258,15 @@ export default function AppHeader() {
       sessionStorage.setItem('visitedCommunityName', visitedCommunityData.name);
     }
   }, [visitedCommunityData?.name, isVisiting]);
+
+  useEffect(() => {
+    if (user?.uid && visitedCommunityIdEffective) {
+      recordCommunityVisitAction({
+        userId: user.uid,
+        communityId: visitedCommunityIdEffective,
+      }).catch(() => {});
+    }
+  }, [user?.uid, visitedCommunityIdEffective]);
   
   const visitedCommunityHasNoLeader = useMemo(() => isVisiting && visitedCommunityData?.leaderCount === 0, [isVisiting, visitedCommunityData]);
 
@@ -335,6 +345,7 @@ export default function AppHeader() {
       localStorage.removeItem('visitedCommunityName');
       window.dispatchEvent(new Event('community-change'));
     }
+    recordCommunityVisitAction({ userId: user.uid, communityId: targetCommId }).catch(() => {});
     setIsCommunityDialogOpen(false);
     toast({ title: 'Visiting Community', description: `Opening hub for selected community.` });
     window.location.href = `/home?community=${targetCommId}`;
@@ -640,6 +651,20 @@ export default function AppHeader() {
                           <UserIcon className="mr-2 h-4 w-4" />
                           <span>My Public Profile</span>
                       </Link></DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link
+                          href="/favourites"
+                          className="my-0.5 py-1.5 font-semibold text-rose-800 dark:text-rose-200 bg-rose-500/10 hover:bg-rose-500/20 focus:bg-rose-500/20 border border-rose-500/25 rounded-md cursor-pointer flex items-center justify-between"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Heart className="h-4 w-4 text-rose-500 fill-rose-500 shrink-0" />
+                            <span className="text-xs">Favourite Communities</span>
+                          </div>
+                          <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-full font-bold">
+                            {Math.min(8, Array.isArray(userProfile?.favouriteCommunities) ? userProfile.favouriteCommunities.length : 0)}/8
+                          </span>
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuItem asChild><Link href="/settings"><SettingsIcon className="mr-2 h-4 w-4" /><span>Settings</span></Link></DropdownMenuItem>
                       <DropdownMenuItem asChild><Link href="/report-issue"><ShieldAlert className="mr-2 h-4 w-4" /><span>Report an Issue</span></Link></DropdownMenuItem>
                       <Dialog open={isCommunityDialogOpen} onOpenChange={setIsCommunityDialogOpen}>
