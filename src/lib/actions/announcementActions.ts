@@ -1082,10 +1082,12 @@ export async function processScheduledAndExpiredAnnouncementsAction(): Promise<{
   success: boolean;
   activatedIds: string[];
   archivedIds: string[];
+  nextDueInSeconds?: number | null;
   error?: string;
 }> {
   const activatedIds: string[] = [];
   const archivedIds: string[] = [];
+  let nearestFutureStartMs: number | null = null;
 
   try {
     const { firestore } = initializeAdminApp();
@@ -1103,7 +1105,13 @@ export async function processScheduledAndExpiredAnnouncementsAction(): Promise<{
       const startMs = parseAnyTimestampMs(data.startDate);
 
       // Only release once startDate has arrived (if startDate is missing, keep waiting unless manually released)
-      if (startMs === null || startMs > nowMs) {
+      if (startMs === null) {
+        continue;
+      }
+      if (startMs > nowMs) {
+        if (nearestFutureStartMs === null || startMs < nearestFutureStartMs) {
+          nearestFutureStartMs = startMs;
+        }
         continue;
       }
 
@@ -1173,10 +1181,16 @@ export async function processScheduledAndExpiredAnnouncementsAction(): Promise<{
       }
     }
 
+    const nextDueInSeconds =
+      nearestFutureStartMs !== null
+        ? Math.max(1, Math.ceil((nearestFutureStartMs - Date.now()) / 1000))
+        : null;
+
     return {
       success: true,
       activatedIds,
       archivedIds,
+      nextDueInSeconds,
     };
   } catch (err: any) {
     console.error('[processScheduledAndExpiredAnnouncementsAction] Error:', err);

@@ -1,0 +1,39 @@
+name: Daily Platform Maintenance & Onboarding Crons
+
+on:
+  schedule:
+    # 00:15 UTC daily: Free business listing checks & expired announcement sweep
+    - cron: '15 0 * * *'
+    # 02:30 UTC daily: Lost & Found and expired report housekeeping
+    - cron: '30 2 * * *'
+    # 09:00 UTC daily: 7-day Leader reminder & 14-day unverified Leader reversion + Brevo heartbeat (1st & 15th)
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+jobs:
+  run-daily-maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Scheduled Daily Endpoints
+        run: |
+          BASE="https://www.my-community-hub.co.uk"
+          HOUR=$(date -u +%H)
+          DAY=$(date -u +%d)
+          echo "Running daily maintenance sweep for UTC hour=${HOUR}, day=${DAY}"
+
+          if [ "$HOUR" = "00" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            curl -fsSL --max-time 60 -X GET "$BASE/api/cron/check-free-listings" || true
+            curl -fsSL --max-time 60 -X GET "$BASE/api/cron/check-expired-announcements" || true
+          fi
+
+          if [ "$HOUR" = "02" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            curl -fsSL --max-time 60 -X GET "$BASE/api/cron/cleanup-lost-and-found" || true
+            curl -fsSL --max-time 60 -X GET "$BASE/api/cron/cleanup-expired-reports" || true
+          fi
+
+          if [ "$HOUR" = "09" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            curl -fsSL --max-time 60 -X GET "$BASE/api/cron/check-leader-onboarding" || true
+            if [ "$DAY" = "01" ] || [ "$DAY" = "15" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              curl -fsSL --max-time 60 -X GET "$BASE/api/cron/brevo-heartbeat" || true
+            fi
+          fi

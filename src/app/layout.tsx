@@ -10,6 +10,7 @@ import { ServiceWorkerRegistrar } from '@/components/service-worker-registrar'
 import { OfflineIndicatorBanner } from '@/components/offline-indicator-banner'
 import { AppUpdateBanner } from '@/components/app-update-banner'
 import { ChunkErrorHandler } from '@/components/chunk-error-handler'
+import { ScheduledAnnouncementWatcher } from '@/components/scheduled-announcement-watcher'
 import Script from 'next/script'
 
 export const metadata: Metadata = {
@@ -136,6 +137,7 @@ export default function RootLayout({
           <OfflineIndicatorBanner />
           <AppUpdateBanner />
           <ChunkErrorHandler />
+          <ScheduledAnnouncementWatcher />
           <GoogleAnalytics />
           <CartProvider>
             {children}
