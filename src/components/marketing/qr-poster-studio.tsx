@@ -39,6 +39,7 @@ import {
   ShieldCheck,
   Store,
   Bell,
+  ExternalLink,
 } from 'lucide-react';
 
 export type PosterAccountTypeKey =
@@ -282,9 +283,9 @@ type CommunityOption = {
  */
 export function LogoQRCodeCanvas({
   url,
-  darkColor = '#064e3b',
   accentColor = '#059669',
-  displaySize = 136,
+  displaySize = 152,
+  showCenterLogo = true,
   className,
   onDataUrlReady,
 }: {
@@ -292,6 +293,7 @@ export function LogoQRCodeCanvas({
   darkColor?: string;
   accentColor?: string;
   displaySize?: number;
+  showCenterLogo?: boolean;
   className?: string;
   onDataUrlReady?: (dataUrl: string) => void;
 }) {
@@ -303,10 +305,7 @@ export function LogoQRCodeCanvas({
     let cancelled = false;
     if (!url || typeof document === 'undefined') return;
 
-    const HI_RES = 1024;
     const offscreen = document.createElement('canvas');
-    offscreen.width = HI_RES;
-    offscreen.height = HI_RES;
 
     const publish = () => {
       if (cancelled) return;
@@ -340,24 +339,24 @@ export function LogoQRCodeCanvas({
       ctx.closePath();
     };
 
-    const drawLogoBadge = (ctx: CanvasRenderingContext2D) => {
-      const badgeSize = Math.round(HI_RES * 0.22);
+    const drawLogoBadge = (ctx: CanvasRenderingContext2D, canvasSize: number) => {
+      const badgeSize = Math.round(canvasSize * 0.13);
       const half = badgeSize / 2;
-      const cx = HI_RES / 2;
-      const cy = HI_RES / 2;
+      const cx = canvasSize / 2;
+      const cy = canvasSize / 2;
       const x = cx - half;
       const y = cy - half;
       const radius = Math.round(badgeSize * 0.24);
 
       ctx.save();
-      drawRoundedRect(ctx, x - 12, y - 12, badgeSize + 24, badgeSize + 24, radius + 8);
+      drawRoundedRect(ctx, x - 4, y - 4, badgeSize + 8, badgeSize + 8, radius + 3);
       ctx.fillStyle = '#FFFFFF';
       ctx.fill();
 
       drawRoundedRect(ctx, x, y, badgeSize, badgeSize, radius);
       ctx.fillStyle = '#FFFFFF';
       ctx.fill();
-      ctx.lineWidth = 8;
+      ctx.lineWidth = Math.max(4, Math.round(canvasSize * 0.005));
       ctx.strokeStyle = accentColor;
       ctx.stroke();
       ctx.restore();
@@ -366,9 +365,9 @@ export function LogoQRCodeCanvas({
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         if (cancelled) return;
-        const pad = Math.round(badgeSize * 0.14);
+        const pad = Math.round(badgeSize * 0.13);
         ctx.save();
-        drawRoundedRect(ctx, x + 6, y + 6, badgeSize - 12, badgeSize - 12, Math.max(8, radius - 4));
+        drawRoundedRect(ctx, x + 4, y + 4, badgeSize - 8, badgeSize - 8, Math.max(6, radius - 3));
         ctx.clip();
         ctx.drawImage(img, x + pad, y + pad, badgeSize - pad * 2, badgeSize - pad * 2);
         ctx.restore();
@@ -377,14 +376,14 @@ export function LogoQRCodeCanvas({
       img.onerror = () => {
         if (cancelled) return;
         ctx.save();
-        drawRoundedRect(ctx, x + 14, y + 14, badgeSize - 28, badgeSize - 28, Math.max(8, radius - 8));
+        drawRoundedRect(ctx, x + 8, y + 8, badgeSize - 16, badgeSize - 16, Math.max(6, radius - 5));
         ctx.fillStyle = accentColor;
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = '900 84px system-ui, -apple-system, sans-serif';
+        ctx.font = `900 ${Math.round(badgeSize * 0.42)}px system-ui, -apple-system, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('CH', cx, cy + 4);
+        ctx.fillText('CH', cx, cy + 2);
         ctx.restore();
         publish();
       };
@@ -395,11 +394,11 @@ export function LogoQRCodeCanvas({
       offscreen,
       url,
       {
-        errorCorrectionLevel: 'H',
-        width: HI_RES,
-        margin: 2,
+        errorCorrectionLevel: showCenterLogo ? 'H' : 'M',
+        scale: 20,
+        margin: 4,
         color: {
-          dark: darkColor,
+          dark: '#000000',
           light: '#FFFFFF',
         },
       },
@@ -408,7 +407,9 @@ export function LogoQRCodeCanvas({
         const ctx = offscreen.getContext('2d');
         if (ctx) {
           publish();
-          drawLogoBadge(ctx);
+          if (showCenterLogo) {
+            drawLogoBadge(ctx, offscreen.width);
+          }
         }
       }
     );
@@ -416,13 +417,13 @@ export function LogoQRCodeCanvas({
     return () => {
       cancelled = true;
     };
-  }, [url, darkColor, accentColor]);
+  }, [url, accentColor, showCenterLogo]);
 
   return (
     <div
       style={{ width: displaySize, height: displaySize }}
       className={cn(
-        'rounded-lg bg-white p-1 flex items-center justify-center shrink-0 mx-auto overflow-hidden',
+        'rounded-lg bg-white p-0.5 flex items-center justify-center shrink-0 mx-auto overflow-hidden',
         className
       )}
     >
@@ -431,7 +432,7 @@ export function LogoQRCodeCanvas({
         <img
           src={dataUrl}
           alt="Community Hub QR Code"
-          style={{ width: '100%', height: '100%' }}
+          style={{ width: '100%', height: '100%', imageRendering: 'pixelated' }}
           className="block w-full h-full object-contain"
         />
       ) : (
@@ -537,8 +538,9 @@ export function QRPosterStudio({
   const db = useFirestore();
   const { toast } = useToast();
 
-  // Base site URL
-  const [baseUrl, setBaseUrl] = React.useState('https://www.my-community-hub.co.uk');
+  // Base site URL (compact domain without redundant www. keeps QR modules large & instant to scan)
+  const [baseUrl, setBaseUrl] = React.useState('https://my-community-hub.co.uk');
+  const [showCenterQrLogo, setShowCenterQrLogo] = React.useState<boolean>(true);
 
   // Target Community Hub state (Admin can pick any hub or Platform-Wide; Leader is locked to their hub)
   const [communities, setCommunities] = React.useState<CommunityOption[]>([]);
@@ -753,13 +755,14 @@ export function QRPosterStudio({
     Boolean(extraSpotlightBody.trim()) ||
     parsedCustomBullets.length > 4;
 
-  // Build final signup URL for a given account config
+  // Build final compact signup URL for a given account config (?hub=<id> is natively read by SignUpForm & /signup/account-type)
   const buildQrUrl = React.useCallback(
     (config: PosterAccountConfig) => {
-      const cleanBase = baseUrl.trim().replace(/\/+$/, '') || 'https://www.my-community-hub.co.uk';
-      const url = `${cleanBase}${config.signupPath}`;
+      const rawBase = baseUrl.trim().replace(/\/+$/, '') || 'https://my-community-hub.co.uk';
+      const compactBase = rawBase.replace(/^https:\/\/www\.my-community-hub\.co\.uk$/i, 'https://my-community-hub.co.uk');
+      const url = `${compactBase}${config.signupPath}`;
       if (activeCommunity?.id && config.usesCommunityParam) {
-        return `${url}?community=${encodeURIComponent(activeCommunity.id)}`;
+        return `${url}?hub=${encodeURIComponent(activeCommunity.id)}`;
       }
       return url;
     },
@@ -1164,6 +1167,17 @@ export function QRPosterStudio({
                     </div>
                   </button>
                 </div>
+                <label className="flex items-center justify-between gap-2 pt-2 text-xs cursor-pointer">
+                  <span className="font-semibold text-foreground">
+                    Show Mini Hub Emblem in Center of QR Code
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={showCenterQrLogo}
+                    onChange={(e) => setShowCenterQrLogo(e.target.checked)}
+                    className="h-4 w-4 rounded border-border accent-emerald-600"
+                  />
+                </label>
               </div>
             </CardContent>
           </Card>
@@ -1234,7 +1248,17 @@ export function QRPosterStudio({
                         </div>
                       </button>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          title="Test / Open live registration page in new tab"
+                          onClick={() => window.open(qrUrl, '_blank', 'noopener,noreferrer')}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5 text-emerald-600" />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
@@ -1712,10 +1736,10 @@ export function QRPosterStudio({
                     </div>
                   </div>
 
-                  {/* Right: Compact, Well-Proportioned Branded Logo-QR Card */}
+                  {/* Right: High-Contrast Branded Logo-QR Card */}
                   <div className="col-span-5 flex flex-col items-center justify-center">
                     <div
-                      className="w-full max-w-[195px] rounded-2xl border-2 bg-white p-3 shadow-md flex flex-col items-center text-center"
+                      className="w-full max-w-[205px] rounded-2xl border-2 bg-white p-2.5 shadow-md flex flex-col items-center text-center"
                       style={{ borderColor: activeAccountConfig.accentHex }}
                     >
                       <div
@@ -1728,7 +1752,8 @@ export function QRPosterStudio({
                         url={buildQrUrl(activeAccountConfig)}
                         darkColor={activeAccountConfig.qrDarkColor}
                         accentColor={activeAccountConfig.accentHex}
-                        displaySize={132}
+                        showCenterLogo={showCenterQrLogo}
+                        displaySize={154}
                         onDataUrlReady={(png) => {
                           qrDataUrlMapRef.current[activeAccountConfig.key] = png;
                         }}
@@ -1795,7 +1820,8 @@ export function QRPosterStudio({
                           url={buildQrUrl(cfg)}
                           darkColor={cfg.qrDarkColor}
                           accentColor={cfg.accentHex}
-                          displaySize={multiConfigs.length === 2 ? 112 : 98}
+                          showCenterLogo={showCenterQrLogo}
+                          displaySize={multiConfigs.length === 2 ? 128 : 114}
                           onDataUrlReady={(png) => {
                             qrDataUrlMapRef.current[cfg.key] = png;
                           }}

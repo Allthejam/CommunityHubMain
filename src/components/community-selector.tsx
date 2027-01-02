@@ -30,6 +30,9 @@ type Location = {
   id: string;
   name: string;
   parent?: string;
+  region?: string;
+  state?: string;
+  country?: string;
   status?: 'active' | 'pending' | 'suspended' | 'inactive';
   leaderCount?: number;
 };
@@ -243,6 +246,18 @@ export function CommunitySelector({
             }
         }
 
+        // Ensure a pre-populated community from QR (?hub= / ?community=) is always present in the dropdown options
+        if (
+          selectedCommunity &&
+          selectedCommunity !== 'other' &&
+          !communityList.some((c) => c.id === selectedCommunity)
+        ) {
+          const directSnap = await getDoc(doc(db, 'communities', selectedCommunity));
+          if (directSnap.exists()) {
+            communityList.push({ id: directSnap.id, ...directSnap.data() } as Location);
+          }
+        }
+
         setCommunities(communityList.sort((a, b) => a.name.localeCompare(b.name)));
 
       } catch (error: any) {
@@ -259,7 +274,7 @@ export function CommunitySelector({
     };
 
     fetchCommunities();
-  }, [db, selectedRegion, regions, selectedState, states, selectedCountry, countries, toast, showCommunityDropdown]);
+  }, [db, selectedRegion, regions, selectedState, states, selectedCountry, countries, selectedCommunity, toast, showCommunityDropdown]);
   
   const handleVerifyLocation = async () => {
     if (!onVerificationChange) return;
